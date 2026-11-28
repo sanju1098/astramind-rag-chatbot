@@ -1,5 +1,7 @@
 "use server";
 
+import { desc, eq } from "drizzle-orm";
+import { chunkContent } from "@/lib/chunking";
 import { db } from "@/lib/db-config";
 import {
   documents,
@@ -7,16 +9,24 @@ import {
   type InsertDocument,
   type InsertFile,
 } from "@/lib/db-schema";
-import { chunkContent } from "@/lib/chunking";
 import { generateEmbeddings } from "@/lib/embeddings";
 import { extractTextFromBuffer } from "@/lib/pdf-utils";
-import { desc, eq } from "drizzle-orm";
 
 function sanitizeText(text: string): string {
   return text
     .replace(/[\uD800-\uDFFF]/g, "")
-    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
     .replace(/\uFFFD/g, "")
+    .split("")
+    .filter((character) => {
+      const code = character.charCodeAt(0);
+      return (
+        code === 0x09 ||
+        code === 0x0a ||
+        code === 0x0d ||
+        (code >= 0x20 && code !== 0x7f)
+      );
+    })
+    .join("")
     .trim();
 }
 
@@ -25,7 +35,7 @@ function formatFileSize(bytes: number): string {
   const k = 1024;
   const sizes = ["Bytes", "KB", "MB", "GB"];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + " " + sizes[i];
+  return `${Math.round((bytes / k ** i) * 100) / 100}${sizes[i]}`;
 }
 
 export async function processPdfFile(formData: FormData) {

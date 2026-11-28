@@ -1,9 +1,9 @@
+import { Check, Upload } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
 import { quickStartContent } from "@/content";
 import { cn } from "@/lib/utils";
-import { Check, Upload } from "lucide-react";
-import { useState } from "react";
 import { Button } from "./ui/button";
-import Link from "next/link";
 
 export function QuickStart() {
   const [done, setDone] = useState<boolean[]>(() =>

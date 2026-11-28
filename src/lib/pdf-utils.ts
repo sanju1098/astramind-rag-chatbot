@@ -3,7 +3,7 @@ import PDFParser from "pdf2json";
 function safeDecodeURIComponent(str: string): string {
   try {
     return decodeURIComponent(str);
-  } catch (e) {
+  } catch {
     return str;
   }
 }
@@ -17,9 +17,9 @@ export async function extractTextFromBuffer(buffer: Buffer): Promise<string> {
     });
 
     pdfParser.on("pdfParser_dataReady", (pdfData) => {
-      const text = pdfData.Pages.map((page: any) =>
-        page.Texts.map((t: any) =>
-          safeDecodeURIComponent(t.R.map((r: any) => r.T).join("")),
+      const text = pdfData.Pages.map((page) =>
+        page.Texts.map((text) =>
+          safeDecodeURIComponent(text.R.map((run) => run.T).join("")),
         ).join(" "),
       ).join("\n");
 

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
 import { useChat } from "@ai-sdk/react";
+import { useState } from "react";
 import {
   Conversation,
   ConversationContent,
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
+import { Loader } from "@/components/ai-elements/loader";
 import { Message, MessageContent } from "@/components/ai-elements/message";
 import {
   PromptInput,
@@ -17,7 +18,6 @@ import {
   PromptInputTextarea,
 } from "@/components/ai-elements/prompt-input";
 import { Response } from "@/components/ai-elements/response";
-import { Loader } from "@/components/ai-elements/loader";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export default function RAGChatBot() {

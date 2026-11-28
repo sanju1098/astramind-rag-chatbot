@@ -1,4 +1,4 @@
-import { cosineDistance, desc, gt, sql } from "drizzle-orm";
+import { cosineDistance, gt, sql } from "drizzle-orm";
 import { db } from "./db-config";
 import { documents } from "./db-schema";
 import { generateEmbeddings } from "./embeddings";

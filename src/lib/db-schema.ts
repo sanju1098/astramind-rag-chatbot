@@ -1,11 +1,11 @@
 import {
+  index,
+  integer,
   pgTable,
   serial,
   text,
-  vector,
-  index,
-  integer,
   timestamp,
+  vector,
 } from "drizzle-orm/pg-core";
 
 export const files = pgTable("files", {

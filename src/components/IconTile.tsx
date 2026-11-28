@@ -1,4 +1,4 @@
-import { LucideIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 export function IconTile({ icon: Icon }: { icon: LucideIcon }) {
   return (

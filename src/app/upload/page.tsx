@@ -1,33 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  processPdfFile,
-  getUploadedFiles,
-  deleteUploadedFile,
-} from "./actions";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from "@/components/ui/pagination";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -39,7 +13,33 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import {
+  deleteUploadedFile,
+  getUploadedFiles,
+  processPdfFile,
+} from "./actions";
 
 type UploadedFile = {
   id: number;
@@ -298,10 +298,7 @@ export default function PDFUpload() {
             />
 
             {isLoading && (
-              <div
-                role="status"
-                className="flex items-center gap-3 rounded-lg border bg-muted/40 px-4 py-3"
-              >
+              <output className="flex items-center gap-3 rounded-lg border bg-muted/40 px-4 py-3">
                 <div className="size-4 shrink-0 animate-spin rounded-full border-2 border-primary border-t-transparent" />
                 <div className="text-sm">
                   <p className="font-medium">Processing your PDF</p>
@@ -310,7 +307,7 @@ export default function PDFUpload() {
                     files can take a few minutes.{" "}
                   </p>
                 </div>
-              </div>
+              </output>
             )}
 
             {notice && (

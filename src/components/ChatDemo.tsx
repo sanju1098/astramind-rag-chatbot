@@ -1,9 +1,9 @@
 import { FileText, Send } from "lucide-react";
-import { Card } from "./ui/card";
-import { useTypewriter } from "@/hooks/useTypewriter";
 import { useState } from "react";
 import { demos } from "@/content";
+import { useTypewriter } from "@/hooks/useTypewriter";
 import { cn } from "@/lib/utils";
+import { Card } from "./ui/card";
 
 export function ChatDemo() {
   const [index, setIndex] = useState(0);

@@ -8,7 +8,7 @@ import {
   FlaskConical,
   FolderOpen,
   GraduationCap,
-  LucideIcon,
+  type LucideIcon,
   MessageSquare,
   RefreshCw,
   Search,

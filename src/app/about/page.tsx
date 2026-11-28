@@ -1,7 +1,6 @@
-import Link from "next/link";
-import type { Metadata } from "next";
 import { MessageSquare, Upload } from "lucide-react";
-import { FaGithub } from "react-icons/fa";
+import type { Metadata } from "next";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
   Card,

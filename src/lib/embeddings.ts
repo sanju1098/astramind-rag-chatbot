@@ -1,8 +1,15 @@
-import { embedMany } from "ai";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { embedMany } from "ai";
+
+const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim();
+if (!apiKey) {
+  throw new Error(
+    "Missing required environment variable: GOOGLE_GENERATIVE_AI_API_KEY",
+  );
+}
 
 const google = createGoogleGenerativeAI({
-  apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY!,
+  apiKey,
 });
 
 const model = google.textEmbeddingModel("gemini-embedding-001");

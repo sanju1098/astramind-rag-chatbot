@@ -1,8 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { MessageSquare, Upload } from "lucide-react";
+import Link from "next/link";
 import { FaGithub } from "react-icons/fa";
+import { ChatDemo } from "@/components/ChatDemo";
+import { CountUp } from "@/components/CountUp";
+import { IconTile } from "@/components/IconTile";
+import { QuickStart } from "@/components/QuickStart";
+import { Reveal } from "@/components/Reveal";
+import { Section } from "@/components/Section";
+import { SectionHeading } from "@/components/SectionHeading";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -10,15 +17,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
-import { Reveal } from "@/components/Reveal";
-import { CountUp } from "@/components/CountUp";
-import { Section } from "@/components/Section";
-import { ChatDemo } from "@/components/ChatDemo";
-import { SectionHeading } from "@/components/SectionHeading";
-import { IconTile } from "@/components/IconTile";
 import { capabilities, features, stats, steps, useCases } from "@/content";
-import { QuickStart } from "@/components/QuickStart";
+import { cn } from "@/lib/utils";
 
 const cardHover =
   "group h-full transition-all duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-md";
