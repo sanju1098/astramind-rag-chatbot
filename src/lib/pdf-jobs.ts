@@ -15,11 +15,6 @@ export type PdfJob = SelectFile & {
   leaseToken: string;
 };
 
-export type EmbeddedChunk = {
-  content: string;
-  embedding: number[];
-};
-
 type ProgressUpdate = {
   progress: number;
   processedChunks?: number;
@@ -44,7 +39,7 @@ export class PermanentJobError extends Error {
 
 // Database-level ownership check
 
-function ownedJobCondition(job: PdfJob) {
+export function ownedJobCondition(job: PdfJob) {
   return sql`
     id = ${job.id}
     AND worker_id = ${job.workerId}
@@ -84,9 +79,29 @@ export async function claimNextJob(workerId: string): Promise<PdfJob | null> {
 
       nextRetryAt: null,
 
-      progress: 0,
-      processedChunks: 0,
-      chunkCount: 0,
+      progress: sql`
+  CASE
+    WHEN ${files.chunksPrepared}
+    THEN ${files.progress}
+    ELSE 0
+  END
+`,
+
+      processedChunks: sql`
+  CASE
+    WHEN ${files.chunksPrepared}
+    THEN ${files.processedChunks}
+    ELSE 0
+  END
+`,
+
+      chunkCount: sql`
+  CASE
+    WHEN ${files.chunksPrepared}
+    THEN ${files.chunkCount}
+    ELSE 0
+  END
+`,
 
       errorMessage: null,
 
@@ -209,112 +224,6 @@ export async function updateJobProgress(
   }
 }
 
-// Remove partial documents from an earlier attempt.
-//
-// Lock the parent file row while deleting documents.
-// This prevents a stale worker from deleting documents
-// belonging to a newer processing attempt.
-
-export async function clearPartialDocuments(job: PdfJob): Promise<void> {
-  const result = await db.execute(sql`
-    WITH owned_job AS MATERIALIZED (
-      SELECT id
-      FROM files
-      WHERE ${ownedJobCondition(job)}
-      FOR UPDATE
-    ),
-    removed_documents AS (
-      DELETE FROM documents
-      WHERE file_id IN (
-        SELECT id FROM owned_job
-      )
-      RETURNING id
-    )
-    SELECT id
-    FROM owned_job
-  `);
-
-  if (result.rows.length === 0) {
-    throw new JobLeaseLostError(job.id);
-  }
-}
-
-// Store embeddings and update progress atomically.
-//
-// The parent file is locked before inserting documents.
-// If the worker has lost its lease, no rows are inserted.
-
-export async function saveEmbeddedBatch(
-  job: PdfJob,
-  batch: EmbeddedChunk[],
-  processedChunks: number,
-  totalChunks: number,
-): Promise<void> {
-  if (batch.length === 0) {
-    return;
-  }
-
-  const values = sql.join(
-    batch.map((item) => {
-      const vector = `[${item.embedding.join(",")}]`;
-
-      return sql`
-        (
-          ${item.content}::text,
-          ${vector}::vector
-        )
-      `;
-    }),
-
-    sql`, `,
-  );
-
-  const progress = Math.round(25 + (processedChunks / totalChunks) * 70);
-
-  const result = await db.execute(sql`
-    WITH owned_job AS MATERIALIZED (
-      SELECT id
-      FROM files
-      WHERE ${ownedJobCondition(job)}
-      FOR UPDATE
-    ),
-
-    batch_data(content, embedding) AS (
-      VALUES ${values}
-    ),
-
-    inserted_documents AS (
-      INSERT INTO documents (
-        content,
-        embedding,
-        file_id
-      )
-      SELECT
-        batch_data.content,
-        batch_data.embedding,
-        owned_job.id
-      FROM batch_data
-      CROSS JOIN owned_job
-      RETURNING id
-    )
-
-    UPDATE files
-    SET
-      progress = ${progress},
-      processed_chunks = ${processedChunks},
-      chunk_count = ${totalChunks},
-      updated_at = NOW()
-    WHERE id IN (
-      SELECT id FROM owned_job
-    )
-    RETURNING id
-  `);
-
-  if (result.rows.length === 0) {
-    throw new JobLeaseLostError(job.id);
-  }
-}
-
 // Complete the job and remove temporary PDF parts.
 //
 // Both operations occur in one atomic SQL statement.
@@ -345,8 +254,24 @@ export async function completeJob(
         updated_at = NOW()
 
       WHERE ${ownedJobCondition(job)}
+  AND chunks_prepared = TRUE
+  AND chunk_count = ${totalChunks}
+  AND processed_chunks = ${totalChunks}
 
-      RETURNING id
+  AND (
+    SELECT COUNT(*)
+    FROM documents
+    WHERE file_id = ${job.id}
+  ) = ${totalChunks}
+
+  AND NOT EXISTS (
+    SELECT 1
+    FROM documents
+    WHERE file_id = ${job.id}
+      AND embedding IS NULL
+  )
+
+RETURNING id
     ),
 
     removed_parts AS (
@@ -384,17 +309,16 @@ export async function failJob(
   const retryDelay = getRetryDelay(job.attemptCount);
 
   const publicMessage = shouldRetry
-    ? "Processing interrupted. Automatic retry scheduled."
+    ? "Processing interrupted. Saved progress will be resumed."
     : permanentFailure
       ? errorMessage
       : "PDF processing failed after the maximum attempts.";
 
   const nextRetryAt = shouldRetry
     ? sql`
-        NOW() +
-        (
-          ${retryDelay}
-          * INTERVAL '1 millisecond'
+        NOW() + (
+          ${retryDelay} *
+          INTERVAL '1 millisecond'
         )
       `
     : sql`NULL`;
@@ -402,48 +326,56 @@ export async function failJob(
   const completedAt = shouldRetry ? sql`NULL` : sql`NOW()`;
 
   const result = await db.execute(sql`
-    WITH updated_job AS (
-      UPDATE files
-      SET
-        status = ${nextStatus}::file_status,
+    UPDATE files
 
-        progress = 0,
-        processed_chunks = 0,
-        chunk_count = 0,
+    SET
+      status = ${nextStatus}::file_status,
 
-        worker_id = NULL,
-        lease_token = NULL,
-        heartbeat_at = NULL,
-        lease_expires_at = NULL,
+      progress = CASE
+        WHEN chunks_prepared
+        THEN progress
+        ELSE 0
+      END,
 
-        next_retry_at = ${nextRetryAt},
+      processed_chunks = CASE
+        WHEN chunks_prepared
+        THEN processed_chunks
+        ELSE 0
+      END,
 
-        last_error = ${errorMessage.slice(0, 2000)},
-        error_message = ${publicMessage},
+      chunk_count = CASE
+        WHEN chunks_prepared
+        THEN chunk_count
+        ELSE 0
+      END,
 
-        processing_completed_at = ${completedAt},
+      worker_id = NULL,
+      lease_token = NULL,
+      heartbeat_at = NULL,
+      lease_expires_at = NULL,
 
-        updated_at = NOW()
+      next_retry_at = ${nextRetryAt},
 
-      WHERE ${ownedJobCondition(job)}
+      last_error =
+        ${errorMessage.slice(0, 2000)},
 
-      RETURNING id
-    ),
+      error_message =
+        ${publicMessage},
 
-    removed_documents AS (
-      DELETE FROM documents
-      WHERE file_id IN (
-        SELECT id FROM updated_job
-      )
-      RETURNING id
-    )
+      processing_completed_at =
+        ${completedAt},
 
-    SELECT id
-    FROM updated_job
+      updated_at = NOW()
+
+    WHERE ${ownedJobCondition(job)}
+
+    RETURNING id
   `);
 
   if (result.rows.length === 0) {
-    return "lost";
+    await assertJobOwnership(job);
+
+    throw new Error("Cannot complete PDF: embedding checkpoint is incomplete.");
   }
 
   return nextStatus;
@@ -458,6 +390,7 @@ export async function recoverExpiredJobs() {
         id,
         attempt_count,
         max_attempts
+
       FROM files
 
       WHERE status = 'processing'
@@ -472,36 +405,54 @@ export async function recoverExpiredJobs() {
       LIMIT 20
 
       FOR UPDATE SKIP LOCKED
-    ),
+    )
 
-    recovered_jobs AS (
-      UPDATE files AS f
+    UPDATE files AS f
 
-      SET
-        status = CASE
-          WHEN expired_jobs.attempt_count
-            >= expired_jobs.max_attempts
-          THEN 'failed'::file_status
-          ELSE 'queued'::file_status
-        END,
+    SET
+      status = CASE
+        WHEN expired_jobs.attempt_count
+          >= expired_jobs.max_attempts
 
-        progress = 0,
-        processed_chunks = 0,
-        chunk_count = 0,
+        THEN 'failed'::file_status
 
-        worker_id = NULL,
-        lease_token = NULL,
-        heartbeat_at = NULL,
-        lease_expires_at = NULL,
+        ELSE 'queued'::file_status
+      END,
 
-        next_retry_at = CASE
-          WHEN expired_jobs.attempt_count
-            >= expired_jobs.max_attempts
-          THEN NULL
-          ELSE NOW() + (
-            LEAST(
-              ${WORKER_CONFIG.MAX_RETRY_DELAY_MS},
-              ${WORKER_CONFIG.BASE_RETRY_DELAY_MS}
+      progress = CASE
+        WHEN f.chunks_prepared
+        THEN f.progress
+        ELSE 0
+      END,
+
+      processed_chunks = CASE
+        WHEN f.chunks_prepared
+        THEN f.processed_chunks
+        ELSE 0
+      END,
+
+      chunk_count = CASE
+        WHEN f.chunks_prepared
+        THEN f.chunk_count
+        ELSE 0
+      END,
+
+      worker_id = NULL,
+      lease_token = NULL,
+      heartbeat_at = NULL,
+      lease_expires_at = NULL,
+
+      next_retry_at = CASE
+        WHEN expired_jobs.attempt_count
+          >= expired_jobs.max_attempts
+
+        THEN NULL
+
+        ELSE NOW() + (
+          LEAST(
+            ${WORKER_CONFIG.MAX_RETRY_DELAY_MS},
+
+            ${WORKER_CONFIG.BASE_RETRY_DELAY_MS}
               * POWER(
                 2,
                 GREATEST(
@@ -509,45 +460,38 @@ export async function recoverExpiredJobs() {
                   0
                 )
               )
-            ) * INTERVAL '1 millisecond'
-          )
-        END,
+          ) * INTERVAL '1 millisecond'
+        )
+      END,
 
-        last_error = 'Worker lease expired.',
+      last_error =
+        'Worker lease expired.',
 
-        error_message = CASE
-          WHEN expired_jobs.attempt_count
-            >= expired_jobs.max_attempts
-          THEN 'Worker recovery attempts exhausted.'
-          ELSE 'Worker interrupted. Automatic retry scheduled.'
-        END,
+      error_message = CASE
+        WHEN expired_jobs.attempt_count
+          >= expired_jobs.max_attempts
 
-        processing_completed_at = CASE
-          WHEN expired_jobs.attempt_count
-            >= expired_jobs.max_attempts
-          THEN NOW()
-          ELSE NULL
-        END,
+        THEN 'Worker recovery attempts exhausted.'
 
-        updated_at = NOW()
+        ELSE 'Worker interrupted. Saved progress will be resumed.'
+      END,
 
-      FROM expired_jobs
+      processing_completed_at = CASE
+        WHEN expired_jobs.attempt_count
+          >= expired_jobs.max_attempts
 
-      WHERE f.id = expired_jobs.id
+        THEN NOW()
 
-      RETURNING f.id, f.status
-    ),
+        ELSE NULL
+      END,
 
-    removed_documents AS (
-      DELETE FROM documents
-      WHERE file_id IN (
-        SELECT id FROM recovered_jobs
-      )
-      RETURNING id
-    )
+      updated_at = NOW()
 
-    SELECT id, status
-    FROM recovered_jobs
+    FROM expired_jobs
+
+    WHERE f.id = expired_jobs.id
+
+    RETURNING f.id, f.status
   `);
 
   return result.rows;

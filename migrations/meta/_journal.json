@@ -36,6 +36,13 @@
       "when": 1796039146384,
       "tag": "0004_naive_randall",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796044326564,
+      "tag": "0005_powerful_zaladane",
+      "breakpoints": true
     }
   ]
 }

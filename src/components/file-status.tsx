@@ -52,7 +52,7 @@ export function FileStatusBadge({
       );
 
     case "queued": {
-      const isRetry = attemptCount > 0;
+      const isRetry = attemptCount > 0 || progress > 0;
 
       return (
         <div className="min-w-32 space-y-1">
@@ -71,6 +71,24 @@ export function FileStatusBadge({
               Next attempt: {Math.min(attemptCount + 1, maxAttempts)}/
               {maxAttempts}
             </p>
+          )}
+
+          {progress > 0 && (
+            <div className="space-y-1">
+              <Progress
+                value={progress}
+                className="h-1.5"
+                aria-label="Saved processing progress"
+              />
+
+              <p className="text-xs text-muted-foreground">{progress}% saved</p>
+
+              {chunkCount > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {processedChunks}/{chunkCount} embeddings saved
+                </p>
+              )}
+            </div>
           )}
 
           {nextRetryAt && (

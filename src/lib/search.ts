@@ -1,5 +1,12 @@
-import { and, cosineDistance, eq, gt, isNull, sql } from "drizzle-orm";
-
+import {
+  and,
+  cosineDistance,
+  eq,
+  gt,
+  isNull,
+  isNotNull,
+  sql,
+} from "drizzle-orm";
 import { db } from "./db-config";
 import { documents, files } from "./db-schema";
 import { generateEmbeddings } from "./embeddings";
@@ -26,6 +33,7 @@ export async function searchDocuments(
     .where(
       and(
         gt(similarity, threshold),
+        isNotNull(documents.embedding),
         isNull(files.deletedAt),
         eq(files.status, "completed"),
       ),

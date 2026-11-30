@@ -9,6 +9,8 @@ import {
   text,
   timestamp,
   vector,
+  boolean,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 export const fileStatusEnum = pgEnum("file_status", [
@@ -33,6 +35,8 @@ export const files = pgTable(
 
     progress: integer("progress").notNull().default(0),
     processedChunks: integer("processed_chunks").notNull().default(0),
+
+    chunksPrepared: boolean("chunks_prepared").default(false).notNull(),
 
     // Object storage
     storageKey: text("storage_key"),
@@ -137,11 +141,21 @@ export const documents = pgTable(
   "documents",
   {
     id: serial("id").primaryKey(),
+
     content: text("content").notNull(),
-    embedding: vector("embedding", { dimensions: 1536 }),
+
+    embedding: vector("embedding", {
+      dimensions: 1536,
+    }),
+
     fileId: integer("file_id").references(() => files.id, {
       onDelete: "cascade",
     }),
+
+    // Phase 8: Unique chunk position within a PDF
+
+    chunkIndex: integer("chunk_index"),
+
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
@@ -149,6 +163,10 @@ export const documents = pgTable(
       "hnsw",
       table.embedding.op("vector_cosine_ops"),
     ),
+
+    index("documents_file_id_idx").on(table.fileId),
+
+    uniqueIndex("documents_file_chunk_idx").on(table.fileId, table.chunkIndex),
   ],
 );
 

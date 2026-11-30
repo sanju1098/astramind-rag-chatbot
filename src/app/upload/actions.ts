@@ -25,6 +25,7 @@ export async function getUploadedFiles() {
         status: files.status,
         progress: files.progress,
 
+        chunksPrepared: files.chunksPrepared,
         chunkCount: files.chunkCount,
         processedChunks: files.processedChunks,
 
@@ -153,29 +154,50 @@ export async function retryUploadedFile(fileId: number) {
       .set({
         status: "queued",
 
-        progress: 0,
-        processedChunks: 0,
-        chunkCount: 0,
+        // Preserve completed checkpoints.
 
-        // Reset automatic retry attempts.
+        progress: sql`
+          CASE
+            WHEN ${files.chunksPrepared}
+            THEN ${files.progress}
+            ELSE 0
+          END
+        `,
+
+        processedChunks: sql`
+          CASE
+            WHEN ${files.chunksPrepared}
+            THEN ${files.processedChunks}
+            ELSE 0
+          END
+        `,
+
+        chunkCount: sql`
+          CASE
+            WHEN ${files.chunksPrepared}
+            THEN ${files.chunkCount}
+            ELSE 0
+          END
+        `,
 
         attemptCount: 0,
 
         nextRetryAt: null,
 
-        // Reset worker ownership.
-
         workerId: null,
+
         leaseToken: null,
+
         heartbeatAt: null,
+
         leaseExpiresAt: null,
 
-        // Reset errors.
-
         errorMessage: null,
+
         lastError: null,
 
         processingStartedAt: null,
+
         processingCompletedAt: null,
 
         updatedAt: new Date(),
@@ -188,22 +210,32 @@ export async function retryUploadedFile(fileId: number) {
 
           isNull(files.deletedAt),
 
-          sql`(
-            SELECT COUNT(*)
-            FROM ${fileUploadParts}
-            WHERE ${fileUploadParts.fileId}
-              = ${fileId}
-          ) = ${getTotalParts(file.size)}`,
+          sql`
+            (
+              ${files.chunksPrepared} = TRUE
 
-          sql`(
-            SELECT COALESCE(
-              SUM(${fileUploadParts.size}),
-              0
+              OR (
+                (
+                  SELECT COUNT(*)
+                  FROM ${fileUploadParts}
+                  WHERE
+                    ${fileUploadParts.fileId}
+                      = ${fileId}
+                ) = ${getTotalParts(file.size)}
+
+                AND (
+                  SELECT COALESCE(
+                    SUM(${fileUploadParts.size}),
+                    0
+                  )
+                  FROM ${fileUploadParts}
+                  WHERE
+                    ${fileUploadParts.fileId}
+                      = ${fileId}
+                ) = ${file.size}
+              )
             )
-            FROM ${fileUploadParts}
-            WHERE ${fileUploadParts.fileId}
-              = ${fileId}
-          ) = ${file.size}`,
+          `,
         ),
       )
       .returning({
@@ -213,6 +245,7 @@ export async function retryUploadedFile(fileId: number) {
     if (!updatedFile) {
       return {
         success: false,
+
         message:
           "Unable to retry. Upload data is incomplete or the file status has changed.",
       };
@@ -220,13 +253,17 @@ export async function retryUploadedFile(fileId: number) {
 
     return {
       success: true,
-      message: "PDF queued for processing again.",
+
+      message: file.chunksPrepared
+        ? "PDF queued. Processing will resume from saved progress."
+        : "PDF queued for processing again.",
     };
   } catch (error) {
     console.error("Retry uploaded file error:", error);
 
     return {
       success: false,
+
       message: "Failed to retry PDF processing.",
     };
   }

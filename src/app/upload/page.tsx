@@ -78,6 +78,7 @@ type UploadedFile = {
   type: string;
   size: number;
   formattedSize: string;
+  chunksPrepared: boolean;
   chunkCount: number;
   processedChunks: number;
   status: FileStatus;
@@ -525,11 +526,11 @@ export default function PDFUpload() {
 
                 status: "queued",
 
-                progress: 0,
+                progress: file.chunksPrepared ? file.progress : 0,
 
-                chunkCount: 0,
+                chunkCount: file.chunksPrepared ? file.chunkCount : 0,
 
-                processedChunks: 0,
+                processedChunks: file.chunksPrepared ? file.processedChunks : 0,
 
                 attemptCount: 0,
 

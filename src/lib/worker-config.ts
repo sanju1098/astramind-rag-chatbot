@@ -15,6 +15,22 @@ export const WORKER_CONFIG = {
 
   EMBEDDING_BATCH_SIZE: 90,
 
+  // Number of text chunks saved per database operation
+
+  CHUNK_INSERT_BATCH_SIZE: 100,
+
+  // Maximum parser execution time: 30 minutes
+
+  PDF_PARSE_TIMEOUT_MS: 30 * 60 * 1000,
+
+  // Parser thread JavaScript heap limit
+
+  PARSER_MAX_OLD_GENERATION_MB: 2048,
+
+  // Temporary directory prefix
+
+  TEMP_DIRECTORY_PREFIX: "astramind-pdf-",
+
   EMBEDDING_DELAY_MS: 61_000,
 
   JOB_COOLDOWN_MS: 61_000,
