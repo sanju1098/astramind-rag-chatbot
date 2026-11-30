@@ -16,15 +16,41 @@ function formatFileSize(bytes: number): string {
 export async function getUploadedFiles() {
   try {
     const uploadedFiles = await db
-      .select()
+      .select({
+        id: files.id,
+        name: files.name,
+        type: files.type,
+        size: files.size,
+
+        status: files.status,
+        progress: files.progress,
+
+        chunkCount: files.chunkCount,
+        processedChunks: files.processedChunks,
+
+        attemptCount: files.attemptCount,
+        maxAttempts: files.maxAttempts,
+        nextRetryAt: files.nextRetryAt,
+
+        errorMessage: files.errorMessage,
+
+        createdAt: files.createdAt,
+        updatedAt: files.updatedAt,
+
+        processingStartedAt: files.processingStartedAt,
+
+        processingCompletedAt: files.processingCompletedAt,
+      })
       .from(files)
       .where(isNull(files.deletedAt))
       .orderBy(desc(files.createdAt));
 
     return {
       success: true,
+
       files: uploadedFiles.map((file) => ({
         ...file,
+
         formattedSize: formatFileSize(file.size),
       })),
     };
@@ -33,7 +59,9 @@ export async function getUploadedFiles() {
 
     return {
       success: false,
+
       message: "Failed to fetch uploaded files.",
+
       files: [],
     };
   }
@@ -45,7 +73,18 @@ export async function deleteUploadedFile(fileId: number) {
       .update(files)
       .set({
         deletedAt: new Date(),
+
         updatedAt: new Date(),
+
+        workerId: null,
+
+        leaseToken: null,
+
+        heartbeatAt: null,
+
+        leaseExpiresAt: null,
+
+        nextRetryAt: null,
       })
       .where(and(eq(files.id, fileId), isNull(files.deletedAt)))
       .returning({ id: files.id });
@@ -94,7 +133,9 @@ export async function retryUploadedFile(fileId: number) {
       .where(
         and(
           eq(files.id, fileId),
+
           eq(files.status, "failed"),
+
           isNull(files.deletedAt),
         ),
       )
@@ -111,30 +152,57 @@ export async function retryUploadedFile(fileId: number) {
       .update(files)
       .set({
         status: "queued",
+
         progress: 0,
         processedChunks: 0,
         chunkCount: 0,
+
+        // Reset automatic retry attempts.
+
+        attemptCount: 0,
+
+        nextRetryAt: null,
+
+        // Reset worker ownership.
+
+        workerId: null,
+        leaseToken: null,
+        heartbeatAt: null,
+        leaseExpiresAt: null,
+
+        // Reset errors.
+
         errorMessage: null,
+        lastError: null,
+
         processingStartedAt: null,
         processingCompletedAt: null,
+
         updatedAt: new Date(),
       })
       .where(
         and(
           eq(files.id, fileId),
+
           eq(files.status, "failed"),
+
           isNull(files.deletedAt),
 
           sql`(
             SELECT COUNT(*)
             FROM ${fileUploadParts}
-            WHERE ${fileUploadParts.fileId} = ${fileId}
+            WHERE ${fileUploadParts.fileId}
+              = ${fileId}
           ) = ${getTotalParts(file.size)}`,
 
           sql`(
-            SELECT COALESCE(SUM(${fileUploadParts.size}), 0)
+            SELECT COALESCE(
+              SUM(${fileUploadParts.size}),
+              0
+            )
             FROM ${fileUploadParts}
-            WHERE ${fileUploadParts.fileId} = ${fileId}
+            WHERE ${fileUploadParts.fileId}
+              = ${fileId}
           ) = ${file.size}`,
         ),
       )
@@ -146,9 +214,7 @@ export async function retryUploadedFile(fileId: number) {
       return {
         success: false,
         message:
-          "Unable to retry. The upload is incomplete " +
-          "or the file status has changed. " +
-          "Refresh the list or upload the PDF again.",
+          "Unable to retry. Upload data is incomplete or the file status has changed.",
       };
     }
 

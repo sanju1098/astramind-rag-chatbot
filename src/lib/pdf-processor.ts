@@ -1,91 +1,81 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { chunkContent } from "./chunking";
 import { db } from "./db-config";
-import {
-  documents,
-  files,
-  fileUploadParts,
-  type SelectFile,
-} from "./db-schema";
+import { fileUploadParts } from "./db-schema";
+
 import { generateEmbeddings } from "./embeddings";
+
+import {
+  assertJobOwnership,
+  clearPartialDocuments,
+  completeJob,
+  PermanentJobError,
+  saveEmbeddedBatch,
+  updateJobProgress,
+  type PdfJob,
+} from "./pdf-jobs";
+
 import { extractTextFromBuffer } from "./pdf-utils";
+
 import { getTotalParts, UPLOAD_PART_SIZE } from "./upload-config";
 
-const EMBEDDING_BATCH_SIZE = 90;
-const EMBEDDING_DELAY_MS = 61_000;
+import { sleep, WORKER_CONFIG } from "./worker-config";
 
-const sleep = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms));
+// Sanitize extracted PDF text
 
 function sanitizeText(text: string): string {
   return text
-    .toWellFormed()
+    .replace(
+      /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,
+      "",
+    )
     .replace(/\uFFFD/g, "")
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
     .trim();
 }
 
-// Ensure the file has not been deleted or cancelled.
-async function ensureFileIsActive(fileId: number) {
-  const [file] = await db
-    .select({ id: files.id })
-    .from(files)
-    .where(
-      and(
-        eq(files.id, fileId),
-        eq(files.status, "processing"),
-        isNull(files.deletedAt),
-      ),
-    )
-    .limit(1);
+// Check cancellation and job ownership
 
-  if (!file) {
-    throw new Error("File is no longer active.");
-  }
+async function ensureActive(job: PdfJob, signal: AbortSignal): Promise<void> {
+  signal.throwIfAborted();
+
+  await assertJobOwnership(job);
+
+  signal.throwIfAborted();
 }
 
-// Update processing progress.
-async function updateProgress(
-  fileId: number,
-  progress: number,
-  processedChunks?: number,
-  chunkCount?: number,
-) {
-  const [updated] = await db
-    .update(files)
-    .set({
-      progress,
-      updatedAt: new Date(),
+// Wait while supporting cancellation
 
-      ...(processedChunks !== undefined ? { processedChunks } : {}),
+async function interruptibleSleep(
+  ms: number,
+  signal: AbortSignal,
+): Promise<void> {
+  const endTime = Date.now() + ms;
 
-      ...(chunkCount !== undefined ? { chunkCount } : {}),
-    })
-    .where(
-      and(
-        eq(files.id, fileId),
-        eq(files.status, "processing"),
-        isNull(files.deletedAt),
-      ),
-    )
-    .returning({ id: files.id });
+  while (Date.now() < endTime) {
+    signal.throwIfAborted();
 
-  if (!updated) {
-    throw new Error("File processing was cancelled.");
+    await sleep(Math.min(1000, endTime - Date.now()));
   }
+
+  signal.throwIfAborted();
 }
 
-// Reconstruct the original PDF.
-async function reconstructPdf(file: SelectFile) {
-  const totalParts = getTotalParts(file.size);
+// Reconstruct the uploaded PDF
 
-  const buffer = Buffer.alloc(file.size);
+async function reconstructPdf(
+  job: PdfJob,
+  signal: AbortSignal,
+): Promise<Buffer> {
+  const totalParts = getTotalParts(job.size);
+
+  const buffer = Buffer.alloc(job.size);
 
   let offset = 0;
 
   for (let partNumber = 0; partNumber < totalParts; partNumber++) {
-    await ensureFileIsActive(file.id);
+    await ensureActive(job, signal);
 
     const [part] = await db
       .select({
@@ -95,20 +85,25 @@ async function reconstructPdf(file: SelectFile) {
       .from(fileUploadParts)
       .where(
         and(
-          eq(fileUploadParts.fileId, file.id),
+          eq(fileUploadParts.fileId, job.id),
+
           eq(fileUploadParts.partNumber, partNumber),
         ),
       )
       .limit(1);
 
     if (!part) {
-      throw new Error(`Missing PDF upload part: ${partNumber}`);
+      throw new PermanentJobError(
+        `Missing PDF upload part ${partNumber}. Please upload the file again.`,
+      );
     }
 
-    const expectedSize = Math.min(UPLOAD_PART_SIZE, file.size - offset);
+    const expectedSize = Math.min(UPLOAD_PART_SIZE, job.size - offset);
 
-    if (part.data.length !== expectedSize || part.size !== expectedSize) {
-      throw new Error(`Invalid PDF upload part: ${partNumber}`);
+    if (part.size !== expectedSize || part.data.length !== expectedSize) {
+      throw new PermanentJobError(
+        "PDF upload data is incomplete or corrupted. Please upload the file again.",
+      );
     }
 
     part.data.copy(buffer, offset);
@@ -117,179 +112,159 @@ async function reconstructPdf(file: SelectFile) {
 
     const progress = Math.round(((partNumber + 1) / totalParts) * 10);
 
-    await updateProgress(file.id, progress);
+    await updateJobProgress(job, {
+      progress,
+    });
   }
 
-  if (offset !== file.size) {
-    throw new Error("Reconstructed PDF size mismatch.");
+  if (offset !== job.size) {
+    throw new PermanentJobError(
+      "Reconstructed PDF size does not match the original file.",
+    );
   }
 
   return buffer;
 }
 
-// Remove temporary binary upload parts.
-export async function cleanupUploadParts(fileId: number) {
-  await db.delete(fileUploadParts).where(eq(fileUploadParts.fileId, fileId));
-}
+// Main PDF processing function
 
-// Main PDF processing function.
-export async function processPdf(file: SelectFile) {
-  const fileId = file.id;
+export async function processPdf(
+  job: PdfJob,
+  signal: AbortSignal,
+): Promise<void> {
+  const fileId = job.id;
 
-  console.log(`[PDF ${fileId}] Processing ${file.name}`);
+  console.log(`[PDF ${fileId}] Processing ${job.name}`);
 
-  try {
-    await ensureFileIsActive(fileId);
+  console.log(`[PDF ${fileId}] Attempt ${job.attemptCount}/${job.maxAttempts}`);
 
-    // Remove partially stored chunks from an earlier attempt.
-    await db.delete(documents).where(eq(documents.fileId, fileId));
+  await ensureActive(job, signal);
 
-    await updateProgress(fileId, 0, 0, 0);
+  // Remove partial chunks from previous attempts.
 
-    // Step 1: Reconstruct PDF.
-    let pdfBuffer: Buffer | null = await reconstructPdf(file);
+  await clearPartialDocuments(job);
 
-    await updateProgress(fileId, 10);
+  await updateJobProgress(job, {
+    progress: 0,
+    processedChunks: 0,
+    chunkCount: 0,
+  });
 
-    console.log(`[PDF ${fileId}] PDF reconstructed`);
+  // Step 1: Reconstruct PDF
 
-    // Step 2: Extract text.
-    const extractedText = await extractTextFromBuffer(pdfBuffer);
+  let pdfBuffer: Buffer | null = await reconstructPdf(job, signal);
 
-    // Release our reference to the original buffer.
-    pdfBuffer = null;
+  await ensureActive(job, signal);
 
-    const sanitizedText = sanitizeText(extractedText);
+  console.log(`[PDF ${fileId}] PDF reconstructed`);
 
-    if (!sanitizedText) {
-      throw new Error("No readable text found in the PDF.");
+  await updateJobProgress(job, {
+    progress: 10,
+  });
+
+  // Step 2: Extract text
+
+  const extractedText = await extractTextFromBuffer(pdfBuffer);
+
+  pdfBuffer = null;
+
+  await ensureActive(job, signal);
+
+  const sanitizedText = sanitizeText(extractedText);
+
+  if (!sanitizedText) {
+    throw new PermanentJobError(
+      "No readable text found. Scanned PDFs may require OCR.",
+    );
+  }
+
+  await updateJobProgress(job, {
+    progress: 20,
+  });
+
+  console.log(`[PDF ${fileId}] Text extracted`);
+
+  // Step 3: Generate text chunks
+
+  const chunks = await chunkContent(sanitizedText);
+
+  await ensureActive(job, signal);
+
+  if (chunks.length === 0) {
+    throw new PermanentJobError("No valid text chunks were generated.");
+  }
+
+  const totalChunks = chunks.length;
+
+  await updateJobProgress(job, {
+    progress: 25,
+    processedChunks: 0,
+    chunkCount: totalChunks,
+  });
+
+  console.log(`[PDF ${fileId}] Generated ${totalChunks} chunks`);
+
+  // Step 4: Generate and store embeddings
+
+  const batchSize = WORKER_CONFIG.EMBEDDING_BATCH_SIZE;
+
+  for (let index = 0; index < totalChunks; index += batchSize) {
+    await ensureActive(job, signal);
+
+    // Respect the existing Gemini rate limit.
+
+    if (index > 0) {
+      await interruptibleSleep(WORKER_CONFIG.EMBEDDING_DELAY_MS, signal);
     }
 
-    await updateProgress(fileId, 20);
+    await ensureActive(job, signal);
 
-    console.log(`[PDF ${fileId}] Text extracted`);
+    const batch = chunks.slice(index, index + batchSize);
 
-    // Step 3: Generate text chunks.
-    const chunks = await chunkContent(sanitizedText);
+    const embeddings = await generateEmbeddings(batch);
 
-    if (!chunks.length) {
-      throw new Error("No valid text chunks generated.");
-    }
+    await ensureActive(job, signal);
 
-    const totalChunks = chunks.length;
-
-    await updateProgress(fileId, 25, 0, totalChunks);
-
-    console.log(`[PDF ${fileId}] Generated ${totalChunks} chunks`);
-
-    // Step 4: Generate and store embeddings.
-    for (let i = 0; i < totalChunks; i += EMBEDDING_BATCH_SIZE) {
-      await ensureFileIsActive(fileId);
-
-      // Preserve the configured Gemini rate-limit delay.
-      if (i > 0) {
-        await sleep(EMBEDDING_DELAY_MS);
-      }
-
-      await ensureFileIsActive(fileId);
-
-      const batch = chunks.slice(i, i + EMBEDDING_BATCH_SIZE);
-
-      const embeddings = await generateEmbeddings(batch);
-
-      if (
-        embeddings.length !== batch.length ||
-        embeddings.some(
-          (embedding) =>
-            embedding.length !== 1536 ||
-            embedding.some((value) => !Number.isFinite(value)),
-        )
-      ) {
-        throw new Error("Invalid embeddings returned.");
-      }
-
-      await ensureFileIsActive(fileId);
-
-      await db.insert(documents).values(
-        batch.map((content, index) => ({
-          content,
-          embedding: embeddings[index],
-          fileId,
-        })),
-      );
-
-      const processedChunks = Math.min(i + batch.length, totalChunks);
-
-      const progress = Math.round(25 + (processedChunks / totalChunks) * 70);
-
-      await updateProgress(fileId, progress, processedChunks, totalChunks);
-
-      console.log(
-        `[PDF ${fileId}] ${processedChunks}/${totalChunks} chunks processed`,
-      );
-    }
-
-    // Step 5: Mark file as successfully processed.
-    const [completed] = await db
-      .update(files)
-      .set({
-        status: "completed",
-        progress: 100,
-        processedChunks: totalChunks,
-        chunkCount: totalChunks,
-        errorMessage: null,
-        processingCompletedAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(files.id, fileId),
-          eq(files.status, "processing"),
-          isNull(files.deletedAt),
-        ),
+    if (
+      embeddings.length !== batch.length ||
+      embeddings.some(
+        (embedding) =>
+          embedding.length !== 1536 ||
+          embedding.some((value) => !Number.isFinite(value)),
       )
-      .returning({ id: files.id });
-
-    if (!completed) {
-      throw new Error("File processing was cancelled.");
+    ) {
+      throw new Error("Invalid embeddings returned by the provider.");
     }
 
-    console.log(`[PDF ${fileId}] Processing completed successfully`);
-  } catch (error) {
-    console.error(`[PDF ${fileId}] Processing failed:`, error);
+    const processedChunks = Math.min(index + batch.length, totalChunks);
 
-    // Failed chunks must not remain searchable.
-    await db.delete(documents).where(eq(documents.fileId, fileId));
+    // Embeddings and progress are saved atomically.
 
-    await db
-      .update(files)
-      .set({
-        status: "failed",
-        processedChunks: 0,
-        progress: 0,
-        errorMessage: "PDF processing failed. Please retry or upload again.",
-        processingCompletedAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(files.id, fileId),
-          eq(files.status, "processing"),
-          isNull(files.deletedAt),
-        ),
-      );
+    await saveEmbeddedBatch(
+      job,
 
-    // Preserve binary parts for a future retry.
-    return;
+      batch.map((content, batchIndex) => ({
+        content,
+        embedding: Array.from(embeddings[batchIndex]),
+      })),
+
+      processedChunks,
+
+      totalChunks,
+    );
+
+    console.log(
+      `[PDF ${fileId}] ${processedChunks}/${totalChunks} chunks processed`,
+    );
   }
 
-  // Step 6: Clean up binary parts.
-  // A cleanup failure must not invalidate a completed PDF.
-  try {
-    await cleanupUploadParts(fileId);
+  // Step 5: Complete the job
 
-    console.log(`[PDF ${fileId}] Temporary binary parts removed`);
-  } catch (error) {
-    console.error(`[PDF ${fileId}] Cleanup failed:`, error);
-  }
+  await ensureActive(job, signal);
+
+  await completeJob(job, totalChunks);
+
+  console.log(`[PDF ${fileId}] Processing completed successfully`);
+
+  console.log(`[PDF ${fileId}] Temporary binary parts removed`);
 }

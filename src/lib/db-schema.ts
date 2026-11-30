@@ -46,9 +46,33 @@ export const files = pgTable(
     processingStartedAt: timestamp("processing_started_at"),
     processingCompletedAt: timestamp("processing_completed_at"),
     deletedAt: timestamp("deleted_at"),
+
+    // Worker reliability
+
+    workerId: text("worker_id"),
+
+    leaseToken: text("lease_token"),
+
+    heartbeatAt: timestamp("heartbeat_at"),
+
+    leaseExpiresAt: timestamp("lease_expires_at"),
+
+    // Retry management
+
+    attemptCount: integer("attempt_count").default(0).notNull(),
+
+    maxAttempts: integer("max_attempts").default(3).notNull(),
+
+    nextRetryAt: timestamp("next_retry_at"),
+
+    lastError: text("last_error"),
   },
   (table) => [
     index("files_status_created_at_idx").on(table.status, table.createdAt),
+
+    index("files_status_retry_idx").on(table.status, table.nextRetryAt),
+
+    index("files_status_lease_idx").on(table.status, table.leaseExpiresAt),
   ],
 );
 

@@ -6,18 +6,30 @@ import {
   Clock,
   CloudUpload,
   Loader2,
+  RefreshCw,
 } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+
 import type { FileStatus } from "@/lib/db-schema";
-import { Progress } from "./ui/progress";
-import { Badge } from "./ui/badge";
 
 type FileStatusProps = {
   status: FileStatus;
+
   progress: number;
+
   processedChunks: number;
+
   chunkCount: number;
+
   errorMessage?: string | null;
+
+  attemptCount?: number;
+
+  maxAttempts?: number;
+
+  nextRetryAt?: Date | null;
 };
 
 export function FileStatusBadge({
@@ -26,6 +38,9 @@ export function FileStatusBadge({
   processedChunks,
   chunkCount,
   errorMessage,
+  attemptCount = 0,
+  maxAttempts = 3,
+  nextRetryAt,
 }: FileStatusProps) {
   switch (status) {
     case "uploading":
@@ -36,22 +51,43 @@ export function FileStatusBadge({
         </Badge>
       );
 
-    case "queued":
+    case "queued": {
+      const isRetry = attemptCount > 0;
+
       return (
-        <Badge variant="outline" className="gap-1">
-          <Clock className="size-3" />
-          Queued
-        </Badge>
+        <div className="min-w-32 space-y-1">
+          <Badge variant="outline" className="gap-1">
+            {isRetry ? (
+              <RefreshCw className="size-3" />
+            ) : (
+              <Clock className="size-3" />
+            )}
+
+            {isRetry ? "Retry scheduled" : "Queued"}
+          </Badge>
+
+          {isRetry && (
+            <p className="text-xs text-muted-foreground">
+              Next attempt: {Math.min(attemptCount + 1, maxAttempts)}/
+              {maxAttempts}
+            </p>
+          )}
+
+          {nextRetryAt && (
+            <p className="text-xs text-muted-foreground">
+              Available after {new Date(nextRetryAt).toLocaleTimeString()}
+            </p>
+          )}
+        </div>
       );
+    }
 
     case "processing":
       return (
         <div className="min-w-32 space-y-2">
           <Badge
             variant="outline"
-            className="gap-1 border-amber-500/30
-              bg-amber-500/10 text-amber-600
-              dark:text-amber-400"
+            className="gap-1 border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400"
           >
             <Loader2 className="size-3 animate-spin" />
             Processing
@@ -63,11 +99,7 @@ export function FileStatusBadge({
             className="h-1.5"
           />
 
-          <div
-            className="flex flex-wrap items-center
-            justify-between gap-1 text-xs
-            text-muted-foreground"
-          >
+          <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
             <span>{progress}%</span>
 
             {chunkCount > 0 && (
@@ -76,6 +108,12 @@ export function FileStatusBadge({
               </span>
             )}
           </div>
+
+          {attemptCount > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Attempt {attemptCount}/{maxAttempts}
+            </p>
+          )}
         </div>
       );
 
@@ -83,9 +121,7 @@ export function FileStatusBadge({
       return (
         <Badge
           variant="outline"
-          className="gap-1 border-emerald-500/30
-            bg-emerald-500/10 text-emerald-600
-            dark:text-emerald-400"
+          className="gap-1 border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
         >
           <CircleCheck className="size-3" />
           Successful
@@ -102,6 +138,12 @@ export function FileStatusBadge({
 
           {errorMessage && (
             <p className="text-xs text-muted-foreground">{errorMessage}</p>
+          )}
+
+          {attemptCount > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Attempts: {attemptCount}/{maxAttempts}
+            </p>
           )}
         </div>
       );

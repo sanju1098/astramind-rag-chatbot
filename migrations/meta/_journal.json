@@ -29,6 +29,13 @@
       "when": 1796034838649,
       "tag": "0003_careless_guardian",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796039146384,
+      "tag": "0004_naive_randall",
+      "breakpoints": true
     }
   ]
 }

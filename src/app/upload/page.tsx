@@ -87,6 +87,9 @@ type UploadedFile = {
   updatedAt: Date;
   processingStartedAt: Date | null;
   processingCompletedAt: Date | null;
+  attemptCount: number;
+  maxAttempts: number;
+  nextRetryAt: Date | null;
 };
 
 type Notice = {
@@ -514,19 +517,28 @@ export default function PDFUpload() {
         return;
       }
 
-      // Immediately update the document status.
-
       setUploadedFiles((previousFiles) =>
         previousFiles.map((file) =>
           file.id === fileId
             ? {
                 ...file,
+
                 status: "queued",
+
                 progress: 0,
+
                 chunkCount: 0,
+
                 processedChunks: 0,
+
+                attemptCount: 0,
+
+                nextRetryAt: null,
+
                 errorMessage: null,
+
                 processingStartedAt: null,
+
                 processingCompletedAt: null,
               }
             : file,
@@ -983,6 +995,9 @@ export default function PDFUpload() {
                           processedChunks={file.processedChunks}
                           chunkCount={file.chunkCount}
                           errorMessage={file.errorMessage}
+                          attemptCount={file.attemptCount}
+                          maxAttempts={file.maxAttempts}
+                          nextRetryAt={file.nextRetryAt}
                         />
                       </TableCell>
 
