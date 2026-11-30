@@ -19,45 +19,65 @@ export const fileStatusEnum = pgEnum("file_status", [
   "failed",
 ]);
 
-export const files = pgTable("files", {
-  id: serial("id").primaryKey(),
-  name: text("name").notNull(),
-  type: text("type").notNull(),
-  size: integer("size").notNull(),
-  chunkCount: integer("chunk_count").notNull().default(0),
+export const files = pgTable(
+  "files",
+  {
+    id: serial("id").primaryKey(),
+    name: text("name").notNull(),
+    type: text("type").notNull(),
+    size: integer("size").notNull(),
+    chunkCount: integer("chunk_count").notNull().default(0),
 
-  // Background processing
-  status: fileStatusEnum("status").notNull().default("completed"),
+    // Background processing
+    status: fileStatusEnum("status").notNull().default("completed"),
 
-  progress: integer("progress").notNull().default(0),
-  processedChunks: integer("processed_chunks").notNull().default(0),
+    progress: integer("progress").notNull().default(0),
+    processedChunks: integer("processed_chunks").notNull().default(0),
 
-  // Object storage
-  storageKey: text("storage_key"),
+    // Object storage
+    storageKey: text("storage_key"),
 
-  // Error tracking
-  errorMessage: text("error_message"),
+    // Error tracking
+    errorMessage: text("error_message"),
 
-  // Timestamps
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-  processingStartedAt: timestamp("processing_started_at"),
-  processingCompletedAt: timestamp("processing_completed_at"),
-  deletedAt: timestamp("deleted_at"),
-});
+    // Timestamps
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    processingStartedAt: timestamp("processing_started_at"),
+    processingCompletedAt: timestamp("processing_completed_at"),
+    deletedAt: timestamp("deleted_at"),
+  },
+  (table) => [
+    index("files_status_created_at_idx").on(table.status, table.createdAt),
+  ],
+);
 
 const bytea = customType<{
   data: Buffer;
-  driverData: string;
+  driverData: string | Buffer | Uint8Array;
 }>({
   dataType() {
     return "bytea";
   },
+
   toDriver(value) {
     return `\\x${value.toString("hex")}`;
   },
+
   fromDriver(value) {
-    return Buffer.from(value.replace(/^\\x/, ""), "hex");
+    if (Buffer.isBuffer(value)) {
+      return value;
+    }
+
+    if (value instanceof Uint8Array) {
+      return Buffer.from(value);
+    }
+
+    if (typeof value === "string") {
+      return Buffer.from(value.replace(/^\\x/, ""), "hex");
+    }
+
+    throw new Error("Unsupported bytea data type.");
   },
 });
 

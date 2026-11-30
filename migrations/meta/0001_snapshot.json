@@ -63,12 +63,8 @@
           "name": "documents_file_id_files_id_fk",
           "tableFrom": "documents",
           "tableTo": "files",
-          "columnsFrom": [
-            "file_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["file_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -194,13 +190,7 @@
     "public.file_status": {
       "name": "file_status",
       "schema": "public",
-      "values": [
-        "uploading",
-        "queued",
-        "processing",
-        "completed",
-        "failed"
-      ]
+      "values": ["uploading", "queued", "processing", "completed", "failed"]
     }
   },
   "schemas": {},
