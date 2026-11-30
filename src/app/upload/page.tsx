@@ -35,11 +35,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import {
-  deleteUploadedFile,
-  getUploadedFiles,
-  processPdfFile,
-} from "./actions";
+import { deleteUploadedFile, getUploadedFiles } from "./actions";
+import { uploadPdf } from "@/lib/upload-client";
+import { validatePdfFile } from "@/lib/upload-config";
 
 type FileStatus =
   | "uploading"
@@ -65,7 +63,7 @@ type UploadedFile = {
   processingCompletedAt: Date | null;
 };
 
-type Notice = { type: "error" | "success"; text: string };
+type Notice = { type: "error" | "success"; message: string };
 
 const MAX_SIZE = 500 * 1024 * 1024; // 500 MB
 
@@ -128,6 +126,7 @@ export default function PDFUpload() {
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [page, setPage] = useState(1);
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   const fetchUploadedFiles = useCallback(async () => {
     setIsLoadingFiles(true);
@@ -146,51 +145,49 @@ export default function PDFUpload() {
   }, [fetchUploadedFiles]);
 
   const handleFileUpload = async (file: File) => {
-    const isPdf =
-      file.type === "application/pdf" ||
-      file.name.toLowerCase().endsWith(".pdf");
+    if (isLoading) return;
 
-    if (!isPdf) {
-      setNotice({ type: "error", text: "Please choose a PDF file." });
-      return;
-    }
-    if (file.size > MAX_SIZE) {
-      const fileSizeInMB = (file.size / (1024 * 1024)).toFixed(2);
+    setNotice(null);
 
+    const validationError = validatePdfFile(file);
+
+    if (validationError) {
       setNotice({
         type: "error",
-        text: `The selected file is ${fileSizeInMB} MB. Maximum allowed file size is 500 MB. Please select a smaller file.`,
+        message: validationError,
       });
 
       return;
     }
 
     setIsLoading(true);
-    setNotice(null);
+    setUploadProgress(0);
 
     try {
-      const formData = new FormData();
-      formData.append("pdf", file);
-      const result = await processPdfFile(formData);
+      const result = await uploadPdf(file, {
+        onProgress: setUploadProgress,
+        onInitialized: () => {
+          setPage(1);
+          void fetchUploadedFiles();
+        },
+      });
 
-      if (result.success) {
-        setNotice({
-          type: "success",
-          text: result.message || "PDF processed successfully.",
-        });
-        await fetchUploadedFiles();
-        setPage(1);
-      } else {
-        setNotice({
-          type: "error",
-          text: result.error || "Failed to process PDF.",
-        });
-      }
-    } catch {
+      setNotice({
+        type: "success",
+        message: result.message || "PDF uploaded and queued for processing.",
+      });
+
+      setPage(1);
+
+      await fetchUploadedFiles();
+    } catch (error) {
       setNotice({
         type: "error",
-        text: "An error occurred while processing the PDF.",
+        message:
+          error instanceof Error ? error.message : "Failed to upload PDF.",
       });
+
+      await fetchUploadedFiles();
     } finally {
       setIsLoading(false);
     }
@@ -231,20 +228,20 @@ export default function PDFUpload() {
 
         setNotice({
           type: "success",
-          text: "File deleted successfully.",
+          message: "File deleted successfully.",
         });
 
         await fetchUploadedFiles();
       } else {
         setNotice({
           type: "error",
-          text: result.error || "Failed to delete file.",
+          message: result.error || "Failed to delete file.",
         });
       }
     } catch {
       setNotice({
         type: "error",
-        text: "An error occurred while deleting the file.",
+        message: "An error occurred while deleting the file.",
       });
     }
   };
@@ -331,16 +328,38 @@ export default function PDFUpload() {
             />
 
             {isLoading && (
-              <output className="flex items-center gap-3 rounded-lg border bg-muted/40 px-4 py-3">
-                <div className="size-4 shrink-0 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                <div className="text-sm">
-                  <p className="font-medium">Processing your PDF</p>
-                  <p className="mt-0.5 text-muted-foreground">
-                    Extracting text, chunking, and generating embeddings. Large
-                    files can take a few minutes.{" "}
-                  </p>
+              <div className="w-full space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">
+                    Uploading your PDF...
+                  </span>
+
+                  <span className="text-sm text-muted-foreground">
+                    {uploadProgress}%
+                  </span>
                 </div>
-              </output>
+
+                <div
+                  role="progressbar"
+                  aria-label="PDF upload progress"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={uploadProgress}
+                  className="h-2 w-full overflow-hidden rounded-full bg-muted"
+                >
+                  <div
+                    className="h-full rounded-full bg-primary transition-all duration-300"
+                    style={{
+                      width: `${uploadProgress}%`,
+                    }}
+                  />
+                </div>
+
+                <p className="text-xs text-muted-foreground">
+                  Your PDF will be queued for background processing once the
+                  upload is complete.
+                </p>
+              </div>
             )}
 
             {notice && (
@@ -354,7 +373,7 @@ export default function PDFUpload() {
                 <AlertTitle>
                   {notice.type === "error" ? "Error" : "Done"}
                 </AlertTitle>
-                <AlertDescription>{notice.text}</AlertDescription>
+                <AlertDescription>{notice.message}</AlertDescription>
               </Alert>
             )}
           </div>
@@ -415,8 +434,9 @@ export default function PDFUpload() {
                     <TableHead>Size</TableHead>
                     <TableHead className="text-right">Chunks</TableHead>
                     <TableHead className="hidden md:table-cell">
-                      Uploaded
+                      Uploaded Date
                     </TableHead>
+                    <TableHead>Status</TableHead>
                     <TableHead className="px-4 text-right sm:px-5">
                       <span className="sr-only">Actions</span>
                     </TableHead>
@@ -438,6 +458,33 @@ export default function PDFUpload() {
                       </TableCell>
                       <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
                         {formatDate(file.createdAt)}
+                      </TableCell>
+                      <TableCell>
+                        <span
+                          className={cn(
+                            "inline-flex rounded-full px-2.5 py-1 text-xs font-medium",
+
+                            file.status === "uploading" &&
+                              "bg-blue-100 text-blue-700",
+
+                            file.status === "queued" &&
+                              "bg-gray-100 text-gray-700",
+
+                            file.status === "processing" &&
+                              "bg-amber-100 text-amber-700",
+
+                            file.status === "completed" &&
+                              "bg-green-100 text-green-700",
+
+                            file.status === "failed" &&
+                              "bg-red-100 text-red-700",
+                          )}
+                        >
+                          {file.status === "completed"
+                            ? "Successful"
+                            : file.status.charAt(0).toUpperCase() +
+                              file.status.slice(1)}
+                        </span>
                       </TableCell>
                       <TableCell className="px-4 text-right sm:px-5">
                         <AlertDialog>

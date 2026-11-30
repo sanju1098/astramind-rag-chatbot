@@ -1,8 +1,10 @@
 import {
+  customType,
   index,
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
@@ -43,6 +45,49 @@ export const files = pgTable("files", {
   processingCompletedAt: timestamp("processing_completed_at"),
   deletedAt: timestamp("deleted_at"),
 });
+
+const bytea = customType<{
+  data: Buffer;
+  driverData: string;
+}>({
+  dataType() {
+    return "bytea";
+  },
+  toDriver(value) {
+    return `\\x${value.toString("hex")}`;
+  },
+  fromDriver(value) {
+    return Buffer.from(value.replace(/^\\x/, ""), "hex");
+  },
+});
+
+export const fileUploadParts = pgTable(
+  "file_upload_parts",
+  {
+    fileId: integer("file_id")
+      .notNull()
+      .references(() => files.id, {
+        onDelete: "cascade",
+      }),
+
+    partNumber: integer("part_number").notNull(),
+
+    data: bytea("data").notNull(),
+
+    size: integer("size").notNull(),
+
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.fileId, table.partNumber],
+    }),
+  ],
+);
+
+export type InsertFileUploadPart = typeof fileUploadParts.$inferInsert;
+
+export type SelectFileUploadPart = typeof fileUploadParts.$inferSelect;
 
 export const documents = pgTable(
   "documents",
