@@ -4,9 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "dev:all": "concurrently -k \"npm run dev\" \"npm run worker\"",
+    "dev:all": "concurrently -k -n NEXT,PDF,MAINTENANCE \"npm run dev\" \"npm run worker\" \"npm run maintenance\"",
     "worker": "node --env-file=.env --import tsx workers/pdf.worker.ts",
     "worker:prod": "tsx workers/pdf.worker.ts",
+    "maintenance": "node --env-file=.env --import tsx workers/maintenance.worker.ts",
+    "maintenance:once": "node --env-file=.env --import tsx workers/maintenance.worker.ts --once",
+    "maintenance:prod": "tsx workers/maintenance.worker.ts",
     "build": "next build",
     "start": "next start",
     "lint": "biome check",

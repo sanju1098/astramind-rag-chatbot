@@ -37,6 +37,10 @@ export const files = pgTable(
     processedChunks: integer("processed_chunks").notNull().default(0),
 
     chunksPrepared: boolean("chunks_prepared").default(false).notNull(),
+    lastUploadActivityAt: timestamp("last_upload_activity_at")
+      .defaultNow()
+      .notNull(),
+    dataPurgedAt: timestamp("data_purged_at"),
 
     // Object storage
     storageKey: text("storage_key"),
@@ -77,6 +81,21 @@ export const files = pgTable(
     index("files_status_retry_idx").on(table.status, table.nextRetryAt),
 
     index("files_status_lease_idx").on(table.status, table.leaseExpiresAt),
+
+    // Phase 9: Maintenance indexes
+
+    index("files_upload_activity_idx").on(
+      table.status,
+      table.lastUploadActivityAt,
+    ),
+
+    index("files_deleted_at_idx").on(table.deletedAt),
+
+    index("files_failed_cleanup_idx").on(
+      table.status,
+      table.dataPurgedAt,
+      table.updatedAt,
+    ),
   ],
 );
 

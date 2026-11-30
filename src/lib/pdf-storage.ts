@@ -31,7 +31,10 @@ export async function reconstructPdfToDisk(
   signal: AbortSignal,
 ): Promise<TemporaryPdf> {
   const directory = await mkdtemp(
-    join(tmpdir(), WORKER_CONFIG.TEMP_DIRECTORY_PREFIX),
+    join(
+      tmpdir(),
+      `${WORKER_CONFIG.TEMP_DIRECTORY_PREFIX}${job.id}-${job.leaseToken}-`,
+    ),
   );
 
   const filePath = join(directory, "document.pdf");

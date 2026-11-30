@@ -79,6 +79,7 @@ type UploadedFile = {
   size: number;
   formattedSize: string;
   chunksPrepared: boolean;
+  dataPurgedAt: Date | null;
   chunkCount: number;
   processedChunks: number;
   status: FileStatus;
@@ -999,6 +1000,7 @@ export default function PDFUpload() {
                           attemptCount={file.attemptCount}
                           maxAttempts={file.maxAttempts}
                           nextRetryAt={file.nextRetryAt}
+                          dataPurgedAt={file.dataPurgedAt}
                         />
                       </TableCell>
 
@@ -1014,7 +1016,7 @@ export default function PDFUpload() {
                         <div className="flex items-center justify-end gap-1">
                           {/* Retry failed PDF */}
 
-                          {file.status === "failed" && (
+                          {file.status === "failed" && !file.dataPurgedAt && (
                             <Button
                               variant="ghost"
                               size="icon"
@@ -1062,19 +1064,16 @@ export default function PDFUpload() {
                                 <AlertDialogTitle>
                                   Delete this file?
                                 </AlertDialogTitle>
-
                                 <AlertDialogDescription>
-                                  <span className="font-medium text-foreground">
-                                    {file.name}
-                                  </span>{" "}
-                                  will be removed from your knowledge base and
-                                  excluded from future chatbot responses.
+                                  This document ({file.name}) will be removed
+                                  from your uploaded files and excluded from
+                                  future chatbot responses. Its remaining stored
+                                  data will be permanently deleted after 30
+                                  days.
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
-
                               <AlertDialogFooter>
                                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-
                                 <AlertDialogAction
                                   className="bg-destructive text-white hover:bg-destructive/90"
                                   onClick={() => void handleDelete(file.id)}

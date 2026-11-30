@@ -30,6 +30,7 @@ type FileStatusProps = {
   maxAttempts?: number;
 
   nextRetryAt?: Date | null;
+  dataPurgedAt?: Date | null;
 };
 
 export function FileStatusBadge({
@@ -41,6 +42,7 @@ export function FileStatusBadge({
   attemptCount = 0,
   maxAttempts = 3,
   nextRetryAt,
+  dataPurgedAt,
 }: FileStatusProps) {
   switch (status) {
     case "uploading":
@@ -148,17 +150,46 @@ export function FileStatusBadge({
 
     case "failed":
       return (
-        <div className="max-w-52 space-y-1">
+        <div className="max-w-52 space-y-2">
           <Badge variant="destructive" className="gap-1">
             <CircleAlert className="size-3" />
-            Failed
+
+            {dataPurgedAt ? "Expired" : "Failed"}
           </Badge>
 
           {errorMessage && (
             <p className="text-xs text-muted-foreground">{errorMessage}</p>
           )}
 
-          {attemptCount > 0 && (
+          {!dataPurgedAt && progress > 0 && (
+            <div className="space-y-1">
+              <Progress
+                value={progress}
+                className="h-1.5"
+                aria-label="Saved processing progress"
+              />
+
+              <p className="text-xs text-muted-foreground">{progress}% saved</p>
+
+              {chunkCount > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {processedChunks}/{chunkCount} embeddings saved
+                </p>
+              )}
+            </div>
+          )}
+
+          {dataPurgedAt ? (
+            <p className="text-xs text-muted-foreground">
+              Upload the PDF again to restart processing.
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Saved processing data is retained for up to 7 days after failure.
+            </p>
+          )}
+
+          {!dataPurgedAt && attemptCount > 0 && (
             <p className="text-xs text-muted-foreground">
               Attempts: {attemptCount}/{maxAttempts}
             </p>

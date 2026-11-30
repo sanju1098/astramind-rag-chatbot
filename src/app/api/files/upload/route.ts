@@ -63,6 +63,8 @@ export async function POST(request: Request) {
         progress: 0,
         chunkCount: 0,
         processedChunks: 0,
+        lastUploadActivityAt: new Date(),
+        dataPurgedAt: null,
       })
       .returning({
         id: files.id,
@@ -143,17 +145,67 @@ export async function PUT(request: Request) {
       return errorResponse("Invalid PDF file.");
     }
 
-    await db
-      .insert(fileUploadParts)
-      .values({
-        fileId,
-        partNumber,
-        data: buffer,
-        size: buffer.length,
-      })
-      .onConflictDoNothing({
-        target: [fileUploadParts.fileId, fileUploadParts.partNumber],
-      });
+    const result = await db.execute(sql`
+  WITH active_upload AS (
+    UPDATE files
+
+    SET
+      last_upload_activity_at = NOW(),
+      updated_at = NOW()
+
+    WHERE id = ${fileId}
+      AND status = 'uploading'
+      AND deleted_at IS NULL
+      AND data_purged_at IS NULL
+
+    RETURNING id
+  ),
+
+  inserted_part AS (
+    INSERT INTO file_upload_parts (
+      file_id,
+      part_number,
+      data,
+      size
+    )
+
+    SELECT
+      active_upload.id,
+      ${partNumber},
+      decode(
+        ${buffer.toString("hex")},
+        'hex'
+      ),
+      ${buffer.length}
+
+    FROM active_upload
+
+    ON CONFLICT (
+      file_id,
+      part_number
+    )
+    DO NOTHING
+
+    RETURNING file_id
+  )
+
+  SELECT id
+  FROM active_upload
+`);
+
+    if (result.rows.length === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+
+          message:
+            "Upload has expired or is no longer active. Please upload the PDF again.",
+        },
+        {
+          status: 409,
+        },
+      );
+    }
 
     return NextResponse.json({
       success: true,

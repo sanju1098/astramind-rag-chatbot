@@ -26,6 +26,7 @@ export async function getUploadedFiles() {
         progress: files.progress,
 
         chunksPrepared: files.chunksPrepared,
+        dataPurgedAt: files.dataPurgedAt,
         chunkCount: files.chunkCount,
         processedChunks: files.processedChunks,
 
@@ -74,17 +75,11 @@ export async function deleteUploadedFile(fileId: number) {
       .update(files)
       .set({
         deletedAt: new Date(),
-
         updatedAt: new Date(),
-
         workerId: null,
-
         leaseToken: null,
-
         heartbeatAt: null,
-
         leaseExpiresAt: null,
-
         nextRetryAt: null,
       })
       .where(and(eq(files.id, fileId), isNull(files.deletedAt)))
@@ -134,10 +129,9 @@ export async function retryUploadedFile(fileId: number) {
       .where(
         and(
           eq(files.id, fileId),
-
           eq(files.status, "failed"),
-
           isNull(files.deletedAt),
+          isNull(files.dataPurgedAt),
         ),
       )
       .limit(1);
@@ -146,6 +140,14 @@ export async function retryUploadedFile(fileId: number) {
       return {
         success: false,
         message: "Failed document not found.",
+      };
+    }
+    if (file.dataPurgedAt) {
+      return {
+        success: false,
+
+        message:
+          "Saved processing data has expired. Please upload the PDF again.",
       };
     }
 
