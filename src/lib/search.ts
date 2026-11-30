@@ -1,6 +1,7 @@
-import { cosineDistance, gt, sql } from "drizzle-orm";
+import { and, cosineDistance, eq, gt, isNull, sql } from "drizzle-orm";
+
 import { db } from "./db-config";
-import { documents } from "./db-schema";
+import { documents, files } from "./db-schema";
 import { generateEmbeddings } from "./embeddings";
 
 export async function searchDocuments(
@@ -11,12 +12,24 @@ export async function searchDocuments(
   const [embedding] = await generateEmbeddings([query]);
 
   const distance = cosineDistance(documents.embedding, embedding);
+
   const similarity = sql<number>`1 - (${distance})`;
 
   return db
-    .select({ id: documents.id, content: documents.content, similarity })
+    .select({
+      id: documents.id,
+      content: documents.content,
+      similarity,
+    })
     .from(documents)
-    .where(gt(similarity, threshold))
+    .innerJoin(files, eq(documents.fileId, files.id))
+    .where(
+      and(
+        gt(similarity, threshold),
+        isNull(files.deletedAt),
+        eq(files.status, "completed"),
+      ),
+    )
     .orderBy(distance)
     .limit(limit);
 }

@@ -1,6 +1,6 @@
 "use server";
 
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { chunkContent } from "@/lib/chunking";
 import { db } from "@/lib/db-config";
 import {
@@ -124,6 +124,7 @@ export async function getUploadedFiles() {
     const allFiles = await db
       .select()
       .from(files)
+      .where(isNull(files.deletedAt))
       .orderBy(desc(files.createdAt));
 
     return {
@@ -135,6 +136,7 @@ export async function getUploadedFiles() {
     };
   } catch (error) {
     console.error("Error fetching uploaded files:", error);
+
     return {
       success: false,
       error: "Failed to fetch uploaded files",
@@ -145,8 +147,19 @@ export async function getUploadedFiles() {
 
 export async function deleteUploadedFile(fileId: number) {
   try {
-    // Delete will cascade to documents table due to foreign key constraint
-    await db.delete(files).where(eq(files.id, fileId));
+    // Soft delete: mark the file as deleted instead of removing the row
+    const [deleted] = await db
+      .update(files)
+      .set({ deletedAt: new Date() })
+      .where(and(eq(files.id, fileId), isNull(files.deletedAt)))
+      .returning({ id: files.id });
+
+    if (!deleted) {
+      return {
+        success: false,
+        error: "File not found or already deleted",
+      };
+    }
 
     return {
       success: true,

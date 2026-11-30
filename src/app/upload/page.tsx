@@ -41,6 +41,13 @@ import {
   processPdfFile,
 } from "./actions";
 
+type FileStatus =
+  | "uploading"
+  | "queued"
+  | "processing"
+  | "completed"
+  | "failed";
+
 type UploadedFile = {
   id: number;
   name: string;
@@ -48,12 +55,19 @@ type UploadedFile = {
   size: number;
   formattedSize: string;
   chunkCount: number;
+  processedChunks: number;
+  status: FileStatus;
+  progress: number;
+  errorMessage: string | null;
   createdAt: Date;
+  updatedAt: Date;
+  processingStartedAt: Date | null;
+  processingCompletedAt: Date | null;
 };
 
 type Notice = { type: "error" | "success"; text: string };
 
-const MAX_SIZE = 10 * 1024 * 1024; // 10 MB
+const MAX_SIZE = 500 * 1024 * 1024; // 500 MB
 
 const PAGE_SIZE = 5;
 
@@ -141,7 +155,13 @@ export default function PDFUpload() {
       return;
     }
     if (file.size > MAX_SIZE) {
-      setNotice({ type: "error", text: "That file is larger than 10 MB." });
+      const fileSizeInMB = (file.size / (1024 * 1024)).toFixed(2);
+
+      setNotice({
+        type: "error",
+        text: `The selected file is ${fileSizeInMB} MB. Maximum allowed file size is 500 MB. Please select a smaller file.`,
+      });
+
       return;
     }
 
@@ -205,7 +225,15 @@ export default function PDFUpload() {
     try {
       const result = await deleteUploadedFile(fileId);
       if (result.success) {
-        setNotice({ type: "success", text: "File deleted." });
+        setUploadedFiles((previous) =>
+          previous.filter((file) => file.id !== fileId),
+        );
+
+        setNotice({
+          type: "success",
+          text: "File deleted successfully.",
+        });
+
         await fetchUploadedFiles();
       } else {
         setNotice({
@@ -251,7 +279,7 @@ export default function PDFUpload() {
           title="Upload a PDF"
           meta={
             <span className="font-mono text-xs text-muted-foreground">
-              PDF, up to 10 MB
+              PDF, up to 500 MB
             </span>
           }
         >
@@ -276,7 +304,12 @@ export default function PDFUpload() {
                     : "Choose a file or drag it here"}
                 </p>
                 <p className="text-sm font-normal text-muted-foreground">
-                  Text is extracted, split into passages, and embedded
+                  Supported format: PDF. Maximum file size: 500 MB.
+                </p>
+
+                <p className="text-xs text-muted-foreground">
+                  Documents are processed in the background. You can continue
+                  using the application once the upload is complete.
                 </p>
               </div>
               <span
