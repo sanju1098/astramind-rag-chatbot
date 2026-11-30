@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 
 import type { FileStatus } from "@/lib/db-schema";
+import { isDevelopment } from "@/lib/utils";
 
 type FileStatusProps = {
   status: FileStatus;
@@ -87,7 +88,7 @@ export function FileStatusBadge({
 
               {chunkCount > 0 && (
                 <p className="text-xs text-muted-foreground">
-                  {processedChunks}/{chunkCount} embeddings saved
+                  {processedChunks}/{chunkCount} embeddings saved check
                 </p>
               )}
             </div>
@@ -157,11 +158,11 @@ export function FileStatusBadge({
             {dataPurgedAt ? "Expired" : "Failed"}
           </Badge>
 
-          {errorMessage && (
+          {isDevelopment && errorMessage && (
             <p className="text-xs text-muted-foreground">{errorMessage}</p>
           )}
 
-          {!dataPurgedAt && progress > 0 && (
+          {isDevelopment && !dataPurgedAt && progress > 0 && (
             <div className="space-y-1">
               <Progress
                 value={progress}
@@ -179,17 +180,19 @@ export function FileStatusBadge({
             </div>
           )}
 
-          {dataPurgedAt ? (
-            <p className="text-xs text-muted-foreground">
-              Upload the PDF again to restart processing.
-            </p>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              Saved processing data is retained for up to 7 days after failure.
-            </p>
-          )}
+          {isDevelopment &&
+            (dataPurgedAt ? (
+              <p className="text-xs text-muted-foreground">
+                Upload the PDF again to restart processing.
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Saved processing data is retained for up to 7 days after
+                failure.
+              </p>
+            ))}
 
-          {!dataPurgedAt && attemptCount > 0 && (
+          {isDevelopment && !dataPurgedAt && attemptCount > 0 && (
             <p className="text-xs text-muted-foreground">
               Attempts: {attemptCount}/{maxAttempts}
             </p>
