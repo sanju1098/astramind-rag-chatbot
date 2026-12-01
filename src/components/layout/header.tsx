@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { UserMenu } from "../user-menu";
 
 const navigation = [
   { name: "Home", href: "/" },
@@ -56,6 +57,7 @@ export function Header() {
                 {item.name}
               </Link>
             ))}
+            <UserMenu />
           </nav>
 
           {/* Mobile toggle */}

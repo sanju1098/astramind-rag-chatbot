@@ -1,0 +1,41 @@
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+const MB = 1024 * 1024;
+
+export const SECURITY_CONFIG = {
+  // Storage quota per user.
+  MAX_USER_STORAGE_BYTES: 1024 * MB,
+  MAX_FILES_PER_USER: 20,
+  MAX_ACTIVE_JOBS_PER_USER: 3,
+
+  // Upload initialization.
+  UPLOAD_INIT_LIMIT: 10,
+  UPLOAD_INIT_WINDOW_MS: HOUR,
+
+  // Binary upload requests.
+  UPLOAD_PART_LIMIT: 600,
+  UPLOAD_PART_WINDOW_MS: HOUR,
+
+  // Upload finalization.
+  UPLOAD_COMPLETE_LIMIT: 20,
+  UPLOAD_COMPLETE_WINDOW_MS: HOUR,
+
+  // Chat requests.
+  CHAT_REQUEST_LIMIT: 20,
+  CHAT_REQUEST_WINDOW_MS: MINUTE,
+  MAX_CHAT_REQUEST_BYTES: 128 * 1024,
+  MAX_CHAT_MESSAGES: 30,
+  MAX_MESSAGE_LENGTH: 8000,
+
+  // Document listing.
+  FILE_LIST_LIMIT: 60,
+  FILE_LIST_WINDOW_MS: MINUTE,
+
+  // Document deletion.
+  DELETE_LIMIT: 20,
+  DELETE_WINDOW_MS: MINUTE,
+
+  // Manual retries.
+  RETRY_LIMIT: 5,
+  RETRY_WINDOW_MS: HOUR,
+} as const;

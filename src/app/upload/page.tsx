@@ -16,6 +16,7 @@ import {
   Loader2,
   RefreshCw,
   Trash2,
+  X,
 } from "lucide-react";
 
 import { FileStatusBadge } from "@/components/file-status";
@@ -37,8 +38,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
-import { Skeleton } from "@/components/ui/skeleton";
 
 import {
   Pagination,
@@ -50,6 +49,9 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+
 import {
   Table,
   TableBody,
@@ -60,8 +62,13 @@ import {
 } from "@/components/ui/table";
 
 import type { FileStatus } from "@/lib/db-schema";
+
+import { SECURITY_CONFIG } from "@/lib/security-config";
+
 import { uploadPdf } from "@/lib/upload-client";
+
 import { validatePdfFile } from "@/lib/upload-config";
+
 import { cn } from "@/lib/utils";
 
 import {
@@ -69,48 +76,59 @@ import {
   getUploadedFiles,
   retryUploadedFile,
 } from "./actions";
-
-// Types
+import { StorageUsage } from "@/lib/storage-usage";
 
 type UploadedFile = {
   id: number;
+
   name: string;
+
   type: string;
+
   size: number;
+
   formattedSize: string;
-  chunksPrepared: boolean;
-  dataPurgedAt: Date | null;
-  chunkCount: number;
-  processedChunks: number;
+
   status: FileStatus;
+
   progress: number;
-  errorMessage: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-  processingStartedAt: Date | null;
-  processingCompletedAt: Date | null;
+
+  chunkCount: number;
+
+  processedChunks: number;
+
   attemptCount: number;
+
   maxAttempts: number;
+
   nextRetryAt: Date | null;
+
+  errorMessage: string | null;
+
+  createdAt: Date;
+
+  updatedAt: Date;
+
+  processingStartedAt: Date | null;
+
+  processingCompletedAt: Date | null;
 };
 
 type Notice = {
   type: "error" | "success";
+
   text: string;
 };
 
 type PageItem = number | "start-ellipsis" | "end-ellipsis";
 
-// Constants
-
 const PAGE_SIZE = 5;
+
 const POLLING_INTERVAL_MS = 3000;
 
 const ACTIVE_STATUSES: FileStatus[] = ["uploading", "queued", "processing"];
 
-// Utility functions
-
-const getPageItems = (current: number, total: number): PageItem[] => {
+function getPageItems(current: number, total: number): PageItem[] {
   if (total <= 5) {
     return Array.from({ length: total }, (_, index) => index + 1);
   }
@@ -118,6 +136,7 @@ const getPageItems = (current: number, total: number): PageItem[] => {
   const items: PageItem[] = [1];
 
   const left = Math.max(2, current - 1);
+
   const right = Math.min(total - 1, current + 1);
 
   if (left > 2) {
@@ -135,21 +154,33 @@ const getPageItems = (current: number, total: number): PageItem[] => {
   items.push(total);
 
   return items;
-};
+}
 
-const formatDate = (date: Date) =>
-  new Date(date).toLocaleString("en-US", {
+function formatDate(date: Date | string) {
+  return new Date(date).toLocaleString("en-US", {
     year: "numeric",
+
     month: "short",
+
     day: "numeric",
+
     hour: "2-digit",
+
     minute: "2-digit",
   });
+}
 
-const formatSize = (bytes: number) =>
-  `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+function formatSize(bytes: number) {
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
 
-// Shared panel component
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
 
 function Panel({
   title,
@@ -158,13 +189,16 @@ function Panel({
   footer,
 }: {
   title: string;
+
   meta?: ReactNode;
+
   children: ReactNode;
+
   footer?: ReactNode;
 }) {
   return (
     <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
-      <header className="flex items-center justify-between gap-3 border-b bg-muted/40 px-4 py-2.5 sm:px-5">
+      <header className="flex items-center justify-between gap-3 border-b bg-muted/40 px-4 py-3 sm:px-5">
         <h2 className="text-sm font-medium">{title}</h2>
 
         {meta}
@@ -177,12 +211,31 @@ function Panel({
   );
 }
 
-// Main component
+function SummaryCard({
+  label,
+  value,
+  className,
+}: {
+  label: string;
+
+  value: number;
+
+  className?: string;
+}) {
+  return (
+    <div className="rounded-xl border bg-card p-4 shadow-sm">
+      <p className="text-xs text-muted-foreground sm:text-sm">{label}</p>
+
+      <p className={cn("mt-2 text-2xl font-semibold tabular-nums", className)}>
+        {value.toLocaleString()}
+      </p>
+    </div>
+  );
+}
 
 export default function PDFUpload() {
-  // Upload states
-
-  const [isLoading, setIsLoading] = useState(false);
+  // Upload state.
+  const [isUploading, setIsUploading] = useState(false);
 
   const [uploadProgress, setUploadProgress] = useState(0);
 
@@ -190,26 +243,25 @@ export default function PDFUpload() {
 
   const [isDragActive, setIsDragActive] = useState(false);
 
-  // Document states
-
+  // Document state.
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
 
   const [isLoadingFiles, setIsLoadingFiles] = useState(true);
 
   const [isRefreshing, setIsRefreshing] = useState(false);
 
+  const [listError, setListError] = useState<string | null>(null);
+
   const [retryingFileId, setRetryingFileId] = useState<number | null>(null);
 
   const [deletingFileId, setDeletingFileId] = useState<number | null>(null);
 
-  // UI states
-
+  // UI state.
   const [notice, setNotice] = useState<Notice | null>(null);
 
   const [page, setPage] = useState(1);
 
-  // Refs
-
+  // Lifecycle and request refs.
   const isMountedRef = useRef(false);
 
   const isUploadingRef = useRef(false);
@@ -218,12 +270,19 @@ export default function PDFUpload() {
 
   const activeRequestRef = useRef<Promise<void> | null>(null);
 
-  const deletedFileIdsRef = useRef<Set<number>>(new Set());
+  const uploadControllerRef = useRef<AbortController | null>(null);
 
-  // Fetch uploaded documents
+  const deletedFileIdsRef = useRef(new Set<number>());
 
+  /**
+   * Fetch the current user's documents.
+   *
+   * Silent refreshes do not display table skeletons.
+   * Request IDs prevent older responses from
+   * overwriting newer document state.
+   */
   const fetchUploadedFiles = useCallback(
-    async (silent = false, force = false) => {
+    (silent = false, force = false): Promise<void> => {
       if (activeRequestRef.current && !force) {
         return activeRequestRef.current;
       }
@@ -245,29 +304,39 @@ export default function PDFUpload() {
           }
 
           if (result.success) {
-            const activeFiles = (result.files ?? []).filter(
-              (file) => !deletedFileIdsRef.current.has(file.id),
+            const currentFiles = (result.files ?? []) as UploadedFile[];
+
+            setUploadedFiles(
+              currentFiles.filter(
+                (file) => !deletedFileIdsRef.current.has(file.id),
+              ),
             );
 
-            setUploadedFiles(activeFiles);
-          } else if (!silent) {
-            setNotice({
-              type: "error",
-              text: "Failed to fetch uploaded documents.",
-            });
+            setListError(null);
+          } else {
+            setListError(result.message || "Unable to retrieve documents.");
+
+            if (!silent) {
+              setNotice({
+                type: "error",
+
+                text: result.message || "Unable to retrieve documents.",
+              });
+            }
           }
         } catch (error) {
-          console.error("Fetch uploaded files error:", error);
+          console.error("Error fetching documents:", error);
 
-          if (
-            !silent &&
-            isMountedRef.current &&
-            requestId === requestIdRef.current
-          ) {
-            setNotice({
-              type: "error",
-              text: "Failed to fetch uploaded documents.",
-            });
+          if (isMountedRef.current && requestId === requestIdRef.current) {
+            setListError("Unable to refresh documents.");
+
+            if (!silent) {
+              setNotice({
+                type: "error",
+
+                text: "Unable to retrieve documents.",
+              });
+            }
           }
         } finally {
           if (requestId === requestIdRef.current) {
@@ -275,6 +344,7 @@ export default function PDFUpload() {
 
             if (isMountedRef.current) {
               setIsLoadingFiles(false);
+
               setIsRefreshing(false);
             }
           }
@@ -288,8 +358,9 @@ export default function PDFUpload() {
     [],
   );
 
-  // Initial fetch
-
+  /**
+   * Initial document fetch.
+   */
   useEffect(() => {
     isMountedRef.current = true;
 
@@ -297,22 +368,25 @@ export default function PDFUpload() {
 
     return () => {
       isMountedRef.current = false;
+
+      requestIdRef.current++;
+
+      activeRequestRef.current = null;
+
+      uploadControllerRef.current?.abort();
     };
   }, [fetchUploadedFiles]);
 
-  // Derived document states
-
-  const hasActiveFiles = uploadedFiles.some((file) =>
-    ACTIVE_STATUSES.includes(file.status),
-  );
-
+  /**
+   * Derived document statistics.
+   */
   const totalFiles = uploadedFiles.length;
 
-  const processingFiles = uploadedFiles.filter((file) =>
+  const activeFiles = uploadedFiles.filter((file) =>
     ACTIVE_STATUSES.includes(file.status),
   ).length;
 
-  const successfulFiles = uploadedFiles.filter(
+  const completedFiles = uploadedFiles.filter(
     (file) => file.status === "completed",
   ).length;
 
@@ -324,26 +398,42 @@ export default function PDFUpload() {
     .filter((file) => file.status === "completed")
     .reduce((total, file) => total + file.chunkCount, 0);
 
-  // Automatic polling
+  const usedStorageBytes = uploadedFiles.reduce(
+    (total, file) => total + file.size,
+    0,
+  );
 
+  const hasActiveFiles = activeFiles > 0;
+
+  /**
+   * Poll active jobs every three seconds.
+   *
+   * Stop polling when all documents are finished.
+   * Pause polling while the browser tab is hidden.
+   */
   useEffect(() => {
-    if (!hasActiveFiles && !isLoading) {
+    if (!hasActiveFiles && !isUploading) {
       return;
     }
 
-    const intervalId = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
-        void fetchUploadedFiles(true);
-      }
-    }, POLLING_INTERVAL_MS);
+    const interval = window.setInterval(
+      () => {
+        if (document.visibilityState === "visible") {
+          void fetchUploadedFiles(true);
+        }
+      },
+
+      POLLING_INTERVAL_MS,
+    );
 
     return () => {
-      window.clearInterval(intervalId);
+      window.clearInterval(interval);
     };
-  }, [hasActiveFiles, isLoading, fetchUploadedFiles]);
+  }, [hasActiveFiles, isUploading, fetchUploadedFiles]);
 
-  // Refresh when the browser tab becomes active
-
+  /**
+   * Refresh when returning to the browser tab.
+   */
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
@@ -366,8 +456,9 @@ export default function PDFUpload() {
     };
   }, [fetchUploadedFiles]);
 
-  // Handle PDF upload
-
+  /**
+   * Upload a new PDF.
+   */
   const handleFileUpload = async (file: File) => {
     if (isUploadingRef.current) {
       return;
@@ -380,29 +471,80 @@ export default function PDFUpload() {
     if (validationError) {
       setNotice({
         type: "error",
+
         text: validationError,
       });
 
       return;
     }
 
+    // Client-side quota checks are for UX only.
+    // The backend performs authoritative validation.
+    if (!isLoadingFiles && !listError) {
+      if (
+        usedStorageBytes + file.size >
+        SECURITY_CONFIG.MAX_USER_STORAGE_BYTES
+      ) {
+        setNotice({
+          type: "error",
+
+          text: "This PDF exceeds your remaining document storage quota.",
+        });
+
+        return;
+      }
+
+      if (totalFiles >= SECURITY_CONFIG.MAX_FILES_PER_USER) {
+        setNotice({
+          type: "error",
+
+          text: `You can upload a maximum of ${SECURITY_CONFIG.MAX_FILES_PER_USER} documents.`,
+        });
+
+        return;
+      }
+
+      if (activeFiles >= SECURITY_CONFIG.MAX_ACTIVE_JOBS_PER_USER) {
+        setNotice({
+          type: "error",
+
+          text: "You have reached the active document limit. Wait for an existing document to finish.",
+        });
+
+        return;
+      }
+    }
+
+    const controller = new AbortController();
+
+    uploadControllerRef.current = controller;
+
     isUploadingRef.current = true;
 
-    setIsLoading(true);
+    setIsUploading(true);
+
     setSelectedFile(file);
+
     setUploadProgress(0);
+
+    let initializedFileId: number | null = null;
 
     try {
       const result = await uploadPdf(file, {
+        signal: controller.signal,
+
         onProgress: (progress) => {
           if (isMountedRef.current) {
             setUploadProgress(progress);
           }
         },
 
-        onInitialized: () => {
+        onInitialized: (fileId) => {
+          initializedFileId = fileId;
+
           if (isMountedRef.current) {
             setPage(1);
+
             void fetchUploadedFiles(true, true);
           }
         },
@@ -414,50 +556,74 @@ export default function PDFUpload() {
 
       setNotice({
         type: "success",
+
         text:
           result.message ||
-          "PDF uploaded successfully and queued for background processing.",
+          "PDF uploaded successfully. Background processing has started.",
       });
 
       setPage(1);
 
       await fetchUploadedFiles(true, true);
     } catch (error) {
-      console.error("PDF upload error:", error);
+      const wasCancelled =
+        controller.signal.aborted ||
+        (error instanceof Error && error.name === "AbortError");
 
-      if (isMountedRef.current) {
+      if (!isMountedRef.current) {
+        return;
+      }
+
+      if (wasCancelled) {
         setNotice({
           type: "error",
-          text:
-            error instanceof Error ? error.message : "Failed to upload PDF.",
-        });
 
-        await fetchUploadedFiles(true, true);
+          text: initializedFileId
+            ? "Upload cancelled. You can delete the incomplete document from your document list."
+            : "Upload cancelled.",
+        });
+      } else {
+        setNotice({
+          type: "error",
+
+          text:
+            error instanceof Error
+              ? error.message
+              : "Unable to upload the PDF.",
+        });
       }
+
+      await fetchUploadedFiles(true, true);
     } finally {
       isUploadingRef.current = false;
 
+      if (uploadControllerRef.current === controller) {
+        uploadControllerRef.current = null;
+      }
+
       if (isMountedRef.current) {
-        setIsLoading(false);
+        setIsUploading(false);
+
         setSelectedFile(null);
+
+        setUploadProgress(0);
       }
     }
   };
 
-  // File input
+  const handleCancelUpload = () => {
+    uploadControllerRef.current?.abort();
+  };
 
   const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
 
+    event.target.value = "";
+
     if (file) {
       void handleFileUpload(file);
     }
-
-    // Allow selecting the same file again.
-    event.target.value = "";
   };
-
-  // Drag and drop handlers
 
   const handleDragOver = (event: DragEvent<HTMLLabelElement>) => {
     event.preventDefault();
@@ -493,14 +659,16 @@ export default function PDFUpload() {
     }
   };
 
-  // Retry failed document
-
+  /**
+   * Retry a failed document.
+   */
   const handleRetry = async (fileId: number) => {
     if (retryingFileId !== null || deletingFileId !== null) {
       return;
     }
 
     setRetryingFileId(fileId);
+
     setNotice(null);
 
     try {
@@ -513,31 +681,26 @@ export default function PDFUpload() {
       if (!result.success) {
         setNotice({
           type: "error",
-          text: result.message || "Failed to retry PDF processing.",
+
+          text: result.message || "Unable to retry the document.",
         });
 
         return;
       }
 
-      setUploadedFiles((previousFiles) =>
-        previousFiles.map((file) =>
+      setUploadedFiles((previous) =>
+        previous.map((file) =>
           file.id === fileId
             ? {
                 ...file,
 
                 status: "queued",
 
-                progress: file.chunksPrepared ? file.progress : 0,
-
-                chunkCount: file.chunksPrepared ? file.chunkCount : 0,
-
-                processedChunks: file.chunksPrepared ? file.processedChunks : 0,
+                errorMessage: null,
 
                 attemptCount: 0,
 
                 nextRetryAt: null,
-
-                errorMessage: null,
 
                 processingStartedAt: null,
 
@@ -549,17 +712,17 @@ export default function PDFUpload() {
 
       setNotice({
         type: "success",
-        text: result.message || "PDF queued for processing again.",
+
+        text: result.message || "Document queued for processing again.",
       });
 
       await fetchUploadedFiles(true, true);
-    } catch (error) {
-      console.error("Retry PDF error:", error);
-
+    } catch {
       if (isMountedRef.current) {
         setNotice({
           type: "error",
-          text: "Failed to retry PDF processing.",
+
+          text: "Unable to retry the document.",
         });
       }
     } finally {
@@ -569,14 +732,16 @@ export default function PDFUpload() {
     }
   };
 
-  // Delete uploaded document
-
+  /**
+   * Soft-delete a document.
+   */
   const handleDelete = async (fileId: number) => {
     if (deletingFileId !== null || retryingFileId !== null) {
       return;
     }
 
     setDeletingFileId(fileId);
+
     setNotice(null);
 
     try {
@@ -589,36 +754,33 @@ export default function PDFUpload() {
       if (!result.success) {
         setNotice({
           type: "error",
-          text: "Failed to delete the document.",
+
+          text: result.message || "Unable to delete the document.",
         });
 
         return;
       }
 
-      // Prevent an older polling response from
-      // restoring the deleted document.
-
       deletedFileIdsRef.current.add(fileId);
 
-      // Immediately remove the file from the UI.
-
-      setUploadedFiles((previousFiles) =>
-        previousFiles.filter((file) => file.id !== fileId),
+      // Remove the deleted document immediately.
+      setUploadedFiles((previous) =>
+        previous.filter((file) => file.id !== fileId),
       );
 
       setNotice({
         type: "success",
-        text: "File deleted successfully.",
+
+        text: "Document deleted successfully.",
       });
 
       await fetchUploadedFiles(true, true);
-    } catch (error) {
-      console.error("Delete PDF error:", error);
-
+    } catch {
       if (isMountedRef.current) {
         setNotice({
           type: "error",
-          text: "An error occurred while deleting the file.",
+
+          text: "Unable to delete the document.",
         });
       }
     } finally {
@@ -628,14 +790,20 @@ export default function PDFUpload() {
     }
   };
 
-  // Pagination
+  /**
+   * Pagination.
+   */
+  const totalPages = Math.max(
+    1,
 
-  const totalPages = Math.max(1, Math.ceil(uploadedFiles.length / PAGE_SIZE));
+    Math.ceil(totalFiles / PAGE_SIZE),
+  );
 
   const currentPage = Math.min(page, totalPages);
 
   const paginatedFiles = uploadedFiles.slice(
     (currentPage - 1) * PAGE_SIZE,
+
     currentPage * PAGE_SIZE,
   );
 
@@ -645,75 +813,55 @@ export default function PDFUpload() {
     }
   }, [page, totalPages]);
 
-  // Summary statistics
-
-  const statistics = [
-    {
-      label: "Total documents",
-      value: totalFiles,
-      className: "text-foreground",
-    },
-    {
-      label: "In progress",
-      value: processingFiles,
-      className: "text-amber-600 dark:text-amber-400",
-    },
-    {
-      label: "Successful",
-      value: successfulFiles,
-      className: "text-emerald-600 dark:text-emerald-400",
-    },
-    {
-      label: "Failed",
-      value: failedFiles,
-      className: "text-destructive",
-    },
-  ];
-
   return (
     <div className="container mx-auto px-4 py-10 sm:px-6 md:py-14 lg:px-8">
-      <div className="mx-auto max-w-5xl space-y-8">
+      <div className="mx-auto max-w-6xl space-y-8">
         {/* Page header */}
-
         <div>
           <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">
             Upload documents
           </h1>
 
           <p className="mt-3 max-w-2xl text-base text-muted-foreground md:text-lg">
-            Upload PDFs to your knowledge base and make their content searchable
-            in chat.
+            Upload PDFs and make them searchable in your private AI chat
+            workspace.
           </p>
         </div>
 
-        {/* Summary statistics */}
-
+        {/* Summary cards */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {statistics.map((item) => (
-            <div
-              key={item.label}
-              className="rounded-xl border bg-card p-4 shadow-sm"
-            >
-              <p className="text-sm text-muted-foreground">{item.label}</p>
+          <SummaryCard label="Total documents" value={totalFiles} />
 
-              {isLoadingFiles ? (
-                <Skeleton className="mt-2 h-8 w-12" />
-              ) : (
-                <p
-                  className={cn(
-                    "mt-1 text-2xl font-semibold tabular-nums",
-                    item.className,
-                  )}
-                >
-                  {item.value.toLocaleString()}
-                </p>
-              )}
-            </div>
-          ))}
+          <SummaryCard
+            label="Active jobs"
+            value={activeFiles}
+            className="text-amber-600 dark:text-amber-400"
+          />
+
+          <SummaryCard
+            label="Successful"
+            value={completedFiles}
+            className="text-green-600 dark:text-green-400"
+          />
+
+          <SummaryCard
+            label="Failed"
+            value={failedFiles}
+            className="text-destructive"
+          />
         </div>
 
-        {/* Upload panel */}
+        {/* Storage quota */}
+        {!isLoadingFiles && !listError && (
+          <StorageUsage
+            usedBytes={usedStorageBytes}
+            maxBytes={SECURITY_CONFIG.MAX_USER_STORAGE_BYTES}
+            fileCount={totalFiles}
+            maxFiles={SECURITY_CONFIG.MAX_FILES_PER_USER}
+          />
+        )}
 
+        {/* Upload panel */}
         <Panel
           title="Upload a PDF"
           meta={
@@ -724,7 +872,6 @@ export default function PDFUpload() {
         >
           <div className="space-y-4 p-4 sm:p-5">
             {/* Drag and drop area */}
-
             <Label
               htmlFor="pdf-upload"
               onDragOver={handleDragOver}
@@ -737,14 +884,14 @@ export default function PDFUpload() {
                   ? "border-primary bg-primary/5"
                   : "border-border bg-muted/30 hover:border-primary/50 hover:bg-muted/50",
 
-                isLoading && "pointer-events-none opacity-50",
+                isUploading && "pointer-events-none opacity-50",
               )}
             >
-              <div className="flex size-12 items-center justify-center rounded-xl border bg-background">
-                <CloudUpload className="size-6 text-muted-foreground" />
+              <div className="rounded-full border bg-background p-4">
+                <CloudUpload className="size-8 text-muted-foreground" />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <p className="text-base font-medium md:text-lg">
                   {isDragActive
                     ? "Drop your PDF here"
@@ -752,11 +899,11 @@ export default function PDFUpload() {
                 </p>
 
                 <p className="text-sm font-normal text-muted-foreground">
-                  Supports PDF files up to 500 MB.
+                  Upload PDF documents up to 500 MB.
                 </p>
 
                 <p className="text-xs font-normal text-muted-foreground">
-                  Documents are processed in the background after uploading.
+                  Documents are processed in the background.
                 </p>
               </div>
 
@@ -770,42 +917,54 @@ export default function PDFUpload() {
               type="file"
               accept=".pdf,application/pdf"
               onChange={handleInputChange}
-              disabled={isLoading}
+              disabled={isUploading}
               className="sr-only"
             />
 
             {/* Upload progress */}
-
-            {isLoading && selectedFile && (
-              <div className="space-y-4 rounded-lg border bg-muted/40 p-4">
+            {isUploading && selectedFile && (
+              <div
+                role="status"
+                className="space-y-4 rounded-lg border bg-muted/30 p-4"
+              >
                 <div className="flex items-center gap-3">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-background">
+                  <div className="rounded-md border bg-background p-2">
                     <FileText className="size-5 text-muted-foreground" />
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <p
-                      className="truncate text-sm font-medium"
-                      title={selectedFile.name}
-                    >
+                    <p className="truncate text-sm font-medium">
                       {selectedFile.name}
                     </p>
 
-                    <p className="mt-0.5 text-xs text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       {formatSize(selectedFile.size)}
                     </p>
                   </div>
 
-                  <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={handleCancelUpload}
+                    aria-label="Cancel PDF upload"
+                    title="Cancel upload"
+                  >
+                    <X className="size-4" />
+                  </Button>
                 </div>
 
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">
-                      Uploading your PDF...
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="flex items-center gap-2 text-muted-foreground">
+                      <Loader2 className="size-3.5 animate-spin" />
+
+                      {uploadProgress >= 99
+                        ? "Finalizing upload..."
+                        : "Uploading PDF..."}
                     </span>
 
-                    <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                    <span className="font-mono tabular-nums">
                       {uploadProgress}%
                     </span>
                   </div>
@@ -816,32 +975,29 @@ export default function PDFUpload() {
                     className="h-2"
                   />
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span>
-                      {formatSize((selectedFile.size * uploadProgress) / 100)}{" "}
-                      of {formatSize(selectedFile.size)}
-                    </span>
-
-                    <span>Please keep this page open.</span>
-                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Approximately{" "}
+                    {formatSize(selectedFile.size * (uploadProgress / 100))} of{" "}
+                    {formatSize(selectedFile.size)}
+                  </p>
                 </div>
 
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  Once the upload is complete, you can navigate to another page
-                  while your document is processed in the background.
+                <p className="text-xs text-muted-foreground">
+                  Keep this page open until the upload finishes. Once queued,
+                  you can navigate away while the document is processed in the
+                  background.
                 </p>
               </div>
             )}
 
             {/* Success and error messages */}
-
             {notice && (
               <Alert
                 role={notice.type === "error" ? "alert" : "status"}
                 variant={notice.type === "error" ? "destructive" : "default"}
                 className={cn(
                   notice.type === "success" &&
-                    "border-emerald-500/30 bg-emerald-500/5",
+                    "border-green-500/30 bg-green-500/5",
                 )}
               >
                 <AlertTitle>
@@ -854,14 +1010,13 @@ export default function PDFUpload() {
           </div>
         </Panel>
 
-        {/* Uploaded documents panel */}
-
+        {/* Uploaded documents */}
         <Panel
-          title="Uploaded documents"
+          title="My documents"
           meta={
             <div className="flex items-center gap-3">
               {!isLoadingFiles && (
-                <span className="font-mono text-xs text-muted-foreground">
+                <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
                   {totalFiles} {totalFiles === 1 ? "file" : "files"}
                 </span>
               )}
@@ -870,31 +1025,33 @@ export default function PDFUpload() {
                 variant="outline"
                 size="sm"
                 disabled={isRefreshing || isLoadingFiles}
-                onClick={() => void fetchUploadedFiles(true)}
+                onClick={() => void fetchUploadedFiles(true, true)}
               >
                 <RefreshCw
                   className={cn(
-                    "size-3.5",
-                    (isRefreshing || isLoadingFiles) && "animate-spin",
+                    "mr-2 size-3.5",
+
+                    isRefreshing && "animate-spin",
                   )}
                 />
-                Refresh
+
+                {isRefreshing ? "Refreshing" : "Refresh"}
               </Button>
             </div>
           }
           footer={
-            uploadedFiles.length > 0 ? (
-              <footer className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground sm:px-5">
+            totalFiles > 0 ? (
+              <footer className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/40 px-4 py-3 text-xs text-muted-foreground sm:px-5">
                 <span>
-                  Total chunks:{" "}
+                  Total searchable chunks:{" "}
                   <span className="font-mono text-foreground">
                     {totalChunks.toLocaleString()}
                   </span>
                 </span>
 
                 {hasActiveFiles && (
-                  <span className="flex items-center gap-1.5">
-                    <span className="size-2 animate-pulse rounded-full bg-emerald-500" />
+                  <span className="flex items-center gap-2">
+                    <span className="size-2 animate-pulse rounded-full bg-green-500" />
                     Auto-refresh enabled
                   </span>
                 )}
@@ -902,205 +1059,201 @@ export default function PDFUpload() {
             ) : null
           }
         >
-          {/* Initial loading state */}
+          {/* Document refresh errors */}
+          {listError && (
+            <div className="p-4">
+              <Alert variant="destructive">
+                <AlertTitle>Unable to refresh documents</AlertTitle>
 
+                <AlertDescription>{listError}</AlertDescription>
+              </Alert>
+            </div>
+          )}
+
+          {/* Initial loading */}
           {isLoadingFiles ? (
             <div className="space-y-3 p-4 sm:p-5">
-              {[1, 2, 3].map((item) => (
-                <Skeleton key={item} className="h-12 w-full" />
+              {Array.from({ length: 5 }, (_, index) => (
+                <Skeleton key={index} className="h-12 w-full" />
               ))}
             </div>
-          ) : uploadedFiles.length === 0 ? (
-            /* Empty state */
+          ) : totalFiles === 0 ? (
+            listError ? null : (
+              <div className="flex flex-col items-center px-6 py-14 text-center">
+                <div className="mb-4 rounded-full border bg-muted/30 p-4">
+                  <FileText className="size-7 text-muted-foreground" />
+                </div>
 
-            <div className="flex flex-col items-center px-6 py-14 text-center">
-              <div className="mb-4 flex size-12 items-center justify-center rounded-xl border bg-muted/40">
-                <FileText className="size-6 text-muted-foreground" />
+                <h3 className="font-medium">No documents yet</h3>
+
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Upload your first PDF to start asking questions.
+                </p>
               </div>
-
-              <h3 className="font-medium">No documents yet</h3>
-
-              <p className="mt-1 text-sm text-muted-foreground">
-                Upload your first PDF to start asking questions.
-              </p>
-            </div>
+            )
           ) : (
             <>
               {/* Documents table */}
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="px-4 sm:px-5">File name</TableHead>
 
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className="px-4 sm:px-5">File name</TableHead>
+                      <TableHead>Size</TableHead>
 
-                    <TableHead>Size</TableHead>
+                      <TableHead className="text-right">Chunks</TableHead>
 
-                    <TableHead className="text-right">Chunks</TableHead>
+                      <TableHead>Status</TableHead>
 
-                    <TableHead>Status</TableHead>
+                      <TableHead className="hidden lg:table-cell">
+                        Uploaded
+                      </TableHead>
 
-                    <TableHead className="hidden md:table-cell">
-                      Uploaded
-                    </TableHead>
+                      <TableHead className="px-4 text-right sm:px-5">
+                        Actions
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
 
-                    <TableHead className="px-4 text-right sm:px-5">
-                      Actions
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
+                  <TableBody>
+                    {paginatedFiles.map((file) => (
+                      <TableRow key={file.id}>
+                        {/* File name */}
+                        <TableCell className="px-4 sm:px-5">
+                          <div className="flex items-center gap-3">
+                            <FileText className="size-4 shrink-0 text-muted-foreground" />
 
-                <TableBody>
-                  {paginatedFiles.map((file) => (
-                    <TableRow key={file.id}>
-                      {/* File name */}
-
-                      <TableCell className="px-4 font-medium sm:px-5">
-                        <div className="flex items-center gap-2.5">
-                          <FileText className="size-4 shrink-0 text-muted-foreground" />
-
-                          <span
-                            className="block max-w-[140px] truncate sm:max-w-[200px] lg:max-w-[260px]"
-                            title={file.name}
-                          >
-                            {file.name}
-                          </span>
-                        </div>
-                      </TableCell>
-
-                      {/* File size */}
-
-                      <TableCell className="whitespace-nowrap text-muted-foreground">
-                        {file.formattedSize}
-                      </TableCell>
-
-                      {/* Chunks */}
-
-                      <TableCell className="text-right font-mono text-sm tabular-nums">
-                        {file.status === "processing" && file.chunkCount > 0 ? (
-                          <span>
-                            {file.processedChunks.toLocaleString()}/
-                            {file.chunkCount.toLocaleString()}
-                          </span>
-                        ) : file.status === "completed" ? (
-                          file.chunkCount.toLocaleString()
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-
-                      {/* Processing status */}
-
-                      <TableCell>
-                        <FileStatusBadge
-                          status={file.status}
-                          progress={file.progress}
-                          processedChunks={file.processedChunks}
-                          chunkCount={file.chunkCount}
-                          errorMessage={file.errorMessage}
-                          attemptCount={file.attemptCount}
-                          maxAttempts={file.maxAttempts}
-                          nextRetryAt={file.nextRetryAt}
-                          dataPurgedAt={file.dataPurgedAt}
-                        />
-                      </TableCell>
-
-                      {/* Uploaded date */}
-
-                      <TableCell className="hidden whitespace-nowrap text-sm text-muted-foreground md:table-cell">
-                        {formatDate(file.createdAt)}
-                      </TableCell>
-
-                      {/* Actions */}
-
-                      <TableCell className="px-4 text-right sm:px-5">
-                        <div className="flex items-center justify-end gap-1">
-                          {/* Retry failed PDF */}
-
-                          {file.status === "failed" && !file.dataPurgedAt && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              disabled={
-                                retryingFileId !== null ||
-                                deletingFileId !== null
-                              }
-                              onClick={() => void handleRetry(file.id)}
-                              aria-label={`Retry processing ${file.name}`}
-                              title="Retry processing"
+                            <span
+                              title={file.name}
+                              className="block max-w-40 truncate font-medium sm:max-w-[220px]"
                             >
-                              {retryingFileId === file.id ? (
-                                <Loader2 className="size-4 animate-spin" />
-                              ) : (
-                                <RefreshCw className="size-4" />
-                              )}
-                            </Button>
-                          )}
+                              {file.name}
+                            </span>
+                          </div>
+                        </TableCell>
 
-                          {/* Delete confirmation */}
+                        {/* File size */}
+                        <TableCell className="whitespace-nowrap text-muted-foreground">
+                          {file.formattedSize}
+                        </TableCell>
 
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
+                        {/* Chunks */}
+                        <TableCell className="text-right font-mono text-sm tabular-nums">
+                          {file.status === "completed"
+                            ? file.chunkCount.toLocaleString()
+                            : file.chunkCount > 0
+                              ? `${file.processedChunks}/${file.chunkCount}`
+                              : "—"}
+                        </TableCell>
+
+                        {/* Processing status */}
+                        <TableCell className="min-w-[150px]">
+                          <FileStatusBadge
+                            status={file.status}
+                            progress={file.progress}
+                            processedChunks={file.processedChunks}
+                            chunkCount={file.chunkCount}
+                            errorMessage={file.errorMessage}
+                            attemptCount={file.attemptCount}
+                            maxAttempts={file.maxAttempts}
+                            nextRetryAt={file.nextRetryAt}
+                          />
+                        </TableCell>
+
+                        {/* Uploaded date */}
+                        <TableCell className="hidden whitespace-nowrap text-xs text-muted-foreground lg:table-cell">
+                          {formatDate(file.createdAt)}
+                        </TableCell>
+
+                        {/* Document actions */}
+                        <TableCell className="px-4 text-right sm:px-5">
+                          <div className="flex items-center justify-end gap-1">
+                            {/* Retry failed document */}
+                            {file.status === "failed" && (
                               <Button
                                 variant="ghost"
                                 size="icon"
                                 disabled={
-                                  deletingFileId !== null ||
-                                  retryingFileId !== null
+                                  retryingFileId !== null ||
+                                  deletingFileId !== null
                                 }
-                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                aria-label={`Delete ${file.name}`}
-                                title="Delete document"
+                                onClick={() => void handleRetry(file.id)}
+                                title="Retry processing"
+                                aria-label={`Retry ${file.name}`}
                               >
-                                {deletingFileId === file.id ? (
+                                {retryingFileId === file.id ? (
                                   <Loader2 className="size-4 animate-spin" />
                                 ) : (
-                                  <Trash2 className="size-4" />
+                                  <RefreshCw className="size-4" />
                                 )}
                               </Button>
-                            </AlertDialogTrigger>
+                            )}
 
-                            <AlertDialogContent className="max-w-md">
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>
-                                  Delete this file?
-                                </AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  This document ({file.name}) will be removed
-                                  from your uploaded files and excluded from
-                                  future chatbot responses. Its remaining stored
-                                  data will be permanently deleted after 30
-                                  days.
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction
-                                  className="bg-destructive text-white hover:bg-destructive/90"
-                                  onClick={() => void handleDelete(file.id)}
+                            {/* Delete confirmation */}
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  disabled={
+                                    deletingFileId !== null ||
+                                    retryingFileId !== null ||
+                                    (isUploading && file.status === "uploading")
+                                  }
+                                  title="Delete document"
+                                  aria-label={`Delete ${file.name}`}
+                                  className="text-muted-foreground hover:text-destructive"
                                 >
-                                  Delete
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                                  {deletingFileId === file.id ? (
+                                    <Loader2 className="size-4 animate-spin" />
+                                  ) : (
+                                    <Trash2 className="size-4" />
+                                  )}
+                                </Button>
+                              </AlertDialogTrigger>
+
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>
+                                    Delete document?
+                                  </AlertDialogTitle>
+
+                                  <AlertDialogDescription>
+                                    <span className="font-medium">
+                                      {file.name}
+                                    </span>{" "}
+                                    will be removed from your document list and
+                                    excluded from future chatbot retrieval.
+                                    Background cleanup will handle retained
+                                    document data.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+
+                                  <AlertDialogAction
+                                    onClick={() => void handleDelete(file.id)}
+                                    className="bg-destructive text-white hover:bg-destructive/90"
+                                  >
+                                    Delete
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
 
               {/* Pagination */}
-
               {totalPages > 1 && (
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 sm:px-5">
-                  <span className="text-xs text-muted-foreground">
-                    Showing {(currentPage - 1) * PAGE_SIZE + 1} to{" "}
-                    {Math.min(currentPage * PAGE_SIZE, totalFiles)} of{" "}
-                    {totalFiles} documents
-                  </span>
-
-                  <Pagination className="mx-0 w-auto">
+                <div className="border-t px-4 py-3 sm:px-5">
+                  <Pagination>
                     <PaginationContent>
                       <PaginationItem>
                         <PaginationPrevious
@@ -1113,7 +1266,7 @@ export default function PDFUpload() {
                           onClick={(event) => {
                             event.preventDefault();
 
-                            setPage(Math.max(1, currentPage - 1));
+                            setPage((previous) => Math.max(1, previous - 1));
                           }}
                         />
                       </PaginationItem>
@@ -1126,6 +1279,7 @@ export default function PDFUpload() {
                               isActive={item === currentPage}
                               onClick={(event) => {
                                 event.preventDefault();
+
                                 setPage(item);
                               }}
                             >
@@ -1150,7 +1304,9 @@ export default function PDFUpload() {
                           onClick={(event) => {
                             event.preventDefault();
 
-                            setPage(Math.min(totalPages, currentPage + 1));
+                            setPage((previous) =>
+                              Math.min(totalPages, previous + 1),
+                            );
                           }}
                         />
                       </PaginationItem>

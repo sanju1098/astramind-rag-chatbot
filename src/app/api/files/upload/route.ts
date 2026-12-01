@@ -2,46 +2,159 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import {
+  forbiddenResponse,
+  getRequestUser,
+  hasTrustedOrigin,
+  unauthorizedResponse,
+} from "@/lib/auth-utils";
+
 import { db } from "@/lib/db-config";
 import { files, fileUploadParts } from "@/lib/db-schema";
 
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+
+import { SECURITY_CONFIG } from "@/lib/security-config";
+import { reserveUpload } from "@/lib/storage-quota";
+
 import {
+  getTotalParts,
   MAX_FILE_SIZE,
   UPLOAD_PART_SIZE,
-  getTotalParts,
   validatePdfFile,
 } from "@/lib/upload-config";
 
 export const runtime = "nodejs";
 
 const initializeSchema = z.object({
-  name: z.string().min(1).max(255),
-  type: z.string(),
+  name: z.string().trim().min(1).max(255),
+  type: z.string().max(100),
   size: z.number().int().positive().max(MAX_FILE_SIZE),
 });
 
-const completeSchema = z.object({
-  fileId: z.number().int().positive(),
-});
+const fileIdSchema = z.coerce.number().int().positive().max(2147483647);
+
+const partNumberSchema = z.coerce
+  .number()
+  .int()
+  .nonnegative()
+  .max(getTotalParts(MAX_FILE_SIZE) - 1);
 
 function errorResponse(message: string, status = 400) {
-  return NextResponse.json({ success: false, message }, { status });
+  return NextResponse.json(
+    {
+      success: false,
+      message,
+    },
+    {
+      status,
+      headers: {
+        "Cache-Control": "no-store",
+      },
+    },
+  );
 }
 
-// Initialize upload
+function internalError() {
+  return errorResponse("Something went wrong. Please try again.", 500);
+}
+
+async function readLimitedBody(
+  request: Request,
+  maxBytes: number,
+): Promise<Buffer | null> {
+  const contentLength = request.headers.get("content-length");
+
+  if (contentLength !== null) {
+    const length = Number(contentLength);
+
+    if (!Number.isSafeInteger(length) || length < 0 || length > maxBytes) {
+      return null;
+    }
+  }
+
+  const reader = request.body?.getReader();
+
+  if (!reader) {
+    return null;
+  }
+
+  const chunks: Uint8Array[] = [];
+
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+
+      if (done) break;
+
+      totalBytes += value.byteLength;
+
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+
+      chunks.push(value);
+    }
+
+    return Buffer.concat(chunks);
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+/**
+ * POST
+ *
+ * Initialize a new PDF upload.
+ */
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    const user = await getRequestUser(request);
 
-    const result = initializeSchema.safeParse(body);
+    if (!user) {
+      return unauthorizedResponse();
+    }
 
-    if (!result.success) {
+    if (!hasTrustedOrigin(request)) {
+      return forbiddenResponse();
+    }
+
+    const rateLimit = await checkRateLimit({
+      key: `upload:init:${user.id}`,
+      limit: SECURITY_CONFIG.UPLOAD_INIT_LIMIT,
+      windowMs: SECURITY_CONFIG.UPLOAD_INIT_WINDOW_MS,
+    });
+
+    if (!rateLimit.allowed) {
+      return rateLimitResponse(rateLimit.retryAfter);
+    }
+
+    const rawBody = await readLimitedBody(request, 16 * 1024);
+
+    if (!rawBody) {
+      return errorResponse("Invalid or oversized upload request.", 413);
+    }
+
+    let body: unknown;
+
+    try {
+      body = JSON.parse(rawBody.toString("utf8"));
+    } catch {
+      return errorResponse("Invalid JSON request.");
+    }
+
+    const parsed = initializeSchema.safeParse(body);
+
+    if (!parsed.success) {
       return errorResponse(
-        "Invalid file details. Maximum file size is 500 MB.",
+        "Invalid PDF metadata. Maximum file size is 500 MB.",
       );
     }
 
-    const { name, type, size } = result.data;
+    const { name, type, size } = parsed.data;
 
     const validationError = validatePdfFile({
       name,
@@ -53,74 +166,111 @@ export async function POST(request: Request) {
       return errorResponse(validationError);
     }
 
-    const [file] = await db
-      .insert(files)
-      .values({
-        name,
-        type: "application/pdf",
-        size,
-        status: "uploading",
-        progress: 0,
-        chunkCount: 0,
-        processedChunks: 0,
-        lastUploadActivityAt: new Date(),
-        dataPurgedAt: null,
-      })
-      .returning({
-        id: files.id,
-      });
+    const reservation = await reserveUpload({
+      userId: user.id,
+      name,
+      type: "application/pdf",
+      size,
+    });
+
+    if (!reservation.success) {
+      return errorResponse(reservation.message, 409);
+    }
 
     return NextResponse.json({
       success: true,
-      fileId: file.id,
+      fileId: reservation.fileId,
       totalParts: getTotalParts(size),
+      message: "Upload initialized.",
     });
   } catch (error) {
-    console.error("Initialize upload error:", error);
+    console.error("[Upload] Initialization failed:", error);
 
-    return errorResponse("Failed to initialize upload.", 500);
+    return internalError();
   }
 }
 
-// Upload individual part
+/**
+ * PUT
+ *
+ * Upload an individual binary PDF part.
+ */
 export async function PUT(request: Request) {
   try {
-    const { searchParams } = new URL(request.url);
+    const user = await getRequestUser(request);
 
-    const fileId = Number(searchParams.get("fileId"));
-    const partParam = searchParams.get("partNumber");
-    const partNumber = Number(partParam);
-
-    if (
-      !Number.isSafeInteger(fileId) ||
-      fileId <= 0 ||
-      partParam === null ||
-      !Number.isSafeInteger(partNumber) ||
-      partNumber < 0
-    ) {
-      return errorResponse("Invalid upload parameters.");
+    if (!user) {
+      return unauthorizedResponse();
     }
 
+    if (!hasTrustedOrigin(request)) {
+      return forbiddenResponse();
+    }
+
+    const rateLimit = await checkRateLimit({
+      key: `upload:part:${user.id}`,
+      limit: SECURITY_CONFIG.UPLOAD_PART_LIMIT,
+      windowMs: SECURITY_CONFIG.UPLOAD_PART_WINDOW_MS,
+    });
+
+    if (!rateLimit.allowed) {
+      return rateLimitResponse(rateLimit.retryAfter);
+    }
+
+    const url = new URL(request.url);
+
+    const rawFileId = url.searchParams.get("fileId");
+    const rawPartNumber = url.searchParams.get("partNumber");
+
+    if (
+      rawFileId === null ||
+      rawPartNumber === null ||
+      !/^\d+$/.test(rawFileId) ||
+      !/^\d+$/.test(rawPartNumber)
+    ) {
+      return errorResponse("File ID and part number are required.");
+    }
+
+    const parsedFileId = fileIdSchema.safeParse(rawFileId);
+
+    const parsedPartNumber = partNumberSchema.safeParse(rawPartNumber);
+
+    if (!parsedFileId.success || !parsedPartNumber.success) {
+      return errorResponse("Invalid file ID or part number.");
+    }
+
+    const fileId = parsedFileId.data;
+    const partNumber = parsedPartNumber.data;
+
     const [file] = await db
-      .select()
+      .select({
+        id: files.id,
+        size: files.size,
+        status: files.status,
+      })
       .from(files)
       .where(
         and(
           eq(files.id, fileId),
-          eq(files.status, "uploading"),
+          eq(files.userId, user.id),
           isNull(files.deletedAt),
+          isNull(files.dataPurgedAt),
         ),
       )
       .limit(1);
 
     if (!file) {
-      return errorResponse("Active upload not found.", 404);
+      return errorResponse("Document not found.", 404);
+    }
+
+    if (file.status !== "uploading") {
+      return errorResponse("This document is not accepting upload parts.", 409);
     }
 
     const totalParts = getTotalParts(file.size);
 
     if (partNumber >= totalParts) {
-      return errorResponse("Invalid part number.");
+      return errorResponse("Part number is out of range.");
     }
 
     const expectedSize = Math.min(
@@ -128,151 +278,224 @@ export async function PUT(request: Request) {
       file.size - partNumber * UPLOAD_PART_SIZE,
     );
 
-    const contentLength = request.headers.get("content-length");
+    const buffer = await readLimitedBody(request, expectedSize);
 
-    if (contentLength !== null && Number(contentLength) !== expectedSize) {
+    if (!buffer || buffer.byteLength !== expectedSize) {
       return errorResponse("Invalid upload part size.");
     }
 
-    const buffer = Buffer.from(await request.arrayBuffer());
-
-    if (buffer.length !== expectedSize) {
-      return errorResponse("Invalid upload part size.");
+    // Validate the PDF signature in the first part.
+    if (
+      partNumber === 0 &&
+      buffer.subarray(0, 5).toString("ascii") !== "%PDF-"
+    ) {
+      return errorResponse("The selected file is not a valid PDF.", 415);
     }
 
-    // Check PDF signature in the first part.
-    if (partNumber === 0 && buffer.subarray(0, 5).toString() !== "%PDF-") {
-      return errorResponse("Invalid PDF file.");
-    }
+    const hexData = `\\x${buffer.toString("hex")}`;
 
+    /**
+     * Lock the parent file before inserting a part.
+     *
+     * This prevents maintenance cleanup or deletion
+     * from racing with an active upload.
+     */
     const result = await db.execute(sql`
-  WITH active_upload AS (
-    UPDATE files
+      WITH active_upload AS MATERIALIZED (
+        SELECT id
 
-    SET
-      last_upload_activity_at = NOW(),
-      updated_at = NOW()
+        FROM files
 
-    WHERE id = ${fileId}
-      AND status = 'uploading'
-      AND deleted_at IS NULL
-      AND data_purged_at IS NULL
+        WHERE id = ${fileId}
+          AND user_id = ${user.id}
+          AND status = 'uploading'
+          AND deleted_at IS NULL
+          AND data_purged_at IS NULL
 
-    RETURNING id
-  ),
-
-  inserted_part AS (
-    INSERT INTO file_upload_parts (
-      file_id,
-      part_number,
-      data,
-      size
-    )
-
-    SELECT
-      active_upload.id,
-      ${partNumber},
-      decode(
-        ${buffer.toString("hex")},
-        'hex'
+        FOR UPDATE
       ),
-      ${buffer.length}
 
-    FROM active_upload
+      inserted_part AS (
+        INSERT INTO file_upload_parts (
+          file_id,
+          part_number,
+          data,
+          size
+        )
 
-    ON CONFLICT (
-      file_id,
-      part_number
-    )
-    DO NOTHING
+        SELECT
+          id,
+          ${partNumber},
+          ${hexData}::bytea,
+          ${buffer.byteLength}
 
-    RETURNING file_id
-  )
+        FROM active_upload
 
-  SELECT id
-  FROM active_upload
-`);
+        ON CONFLICT (
+          file_id,
+          part_number
+        )
 
-    if (result.rows.length === 0) {
-      return NextResponse.json(
-        {
-          success: false,
+        DO NOTHING
 
-          message:
-            "Upload has expired or is no longer active. Please upload the PDF again.",
-        },
-        {
-          status: 409,
-        },
-      );
+        RETURNING file_id
+      )
+
+      UPDATE files
+
+      SET
+        last_upload_activity_at = NOW(),
+        updated_at = NOW()
+
+      WHERE id IN (
+        SELECT id
+        FROM active_upload
+      )
+
+      RETURNING id
+    `);
+
+    if (!result.rows.length) {
+      return errorResponse("Upload is no longer active.", 409);
     }
 
     return NextResponse.json({
       success: true,
+      fileId,
       partNumber,
+      message: "Upload part received.",
     });
   } catch (error) {
-    console.error("Upload part error:", error);
+    console.error("[Upload] Part upload failed:", error);
 
-    return errorResponse("Failed to upload file part.", 500);
+    return internalError();
   }
 }
 
-// Complete upload
+/**
+ * PATCH
+ *
+ * Validate all uploaded parts and queue the PDF
+ * for background processing.
+ */
 export async function PATCH(request: Request) {
   try {
-    const result = completeSchema.safeParse(await request.json());
+    const user = await getRequestUser(request);
 
-    if (!result.success) {
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    if (!hasTrustedOrigin(request)) {
+      return forbiddenResponse();
+    }
+
+    const rateLimit = await checkRateLimit({
+      key: `upload:complete:${user.id}`,
+      limit: SECURITY_CONFIG.UPLOAD_COMPLETE_LIMIT,
+      windowMs: SECURITY_CONFIG.UPLOAD_COMPLETE_WINDOW_MS,
+    });
+
+    if (!rateLimit.allowed) {
+      return rateLimitResponse(rateLimit.retryAfter);
+    }
+
+    const rawBody = await readLimitedBody(request, 4096);
+
+    if (!rawBody) {
+      return errorResponse("Invalid upload completion request.");
+    }
+
+    let body: unknown;
+
+    try {
+      body = JSON.parse(rawBody.toString("utf8"));
+    } catch {
+      return errorResponse("Invalid JSON request.");
+    }
+
+    const parsed = z
+      .object({
+        fileId: z.number().int().positive().max(2147483647),
+      })
+      .safeParse(body);
+
+    if (!parsed.success) {
       return errorResponse("Invalid file ID.");
     }
 
-    const { fileId } = result.data;
+    const { fileId } = parsed.data;
 
     const [file] = await db
-      .select()
+      .select({
+        id: files.id,
+        size: files.size,
+        status: files.status,
+      })
       .from(files)
-      .where(and(eq(files.id, fileId), isNull(files.deletedAt)))
+      .where(
+        and(
+          eq(files.id, fileId),
+          eq(files.userId, user.id),
+          isNull(files.deletedAt),
+          isNull(files.dataPurgedAt),
+        ),
+      )
       .limit(1);
 
     if (!file) {
-      return errorResponse("File not found.", 404);
+      return errorResponse("Document not found.", 404);
     }
 
-    if (file.status === "queued") {
+    // Make finalization safe to repeat.
+    if (
+      file.status === "queued" ||
+      file.status === "processing" ||
+      file.status === "completed"
+    ) {
       return NextResponse.json({
         success: true,
         fileId,
-        status: "queued",
+        status: file.status,
+        message: "PDF upload has already been finalized.",
       });
     }
 
     if (file.status !== "uploading") {
-      return errorResponse("Invalid file status.", 409);
+      return errorResponse("This upload cannot be finalized.", 409);
     }
 
-    const [updated] = await db
+    const expectedParts = getTotalParts(file.size);
+
+    const [queuedFile] = await db
       .update(files)
       .set({
         status: "queued",
         progress: 0,
-        updatedAt: new Date(),
+        processedChunks: 0,
         errorMessage: null,
+        lastUploadActivityAt: new Date(),
+        updatedAt: new Date(),
       })
       .where(
         and(
           eq(files.id, fileId),
+          eq(files.userId, user.id),
           eq(files.status, "uploading"),
           isNull(files.deletedAt),
+          isNull(files.dataPurgedAt),
 
           sql`(
             SELECT COUNT(*)
             FROM ${fileUploadParts}
             WHERE ${fileUploadParts.fileId} = ${fileId}
-          ) = ${getTotalParts(file.size)}`,
+          ) = ${expectedParts}`,
 
           sql`(
-            SELECT COALESCE(SUM(${fileUploadParts.size}), 0)
+            SELECT COALESCE(
+              SUM(${fileUploadParts.size}),
+              0
+            )
             FROM ${fileUploadParts}
             WHERE ${fileUploadParts.fileId} = ${fileId}
           ) = ${file.size}`,
@@ -280,21 +503,53 @@ export async function PATCH(request: Request) {
       )
       .returning({
         id: files.id,
+        status: files.status,
       });
 
-    if (!updated) {
+    if (!queuedFile) {
+      // Another finalization request may have won.
+      const [current] = await db
+        .select({
+          status: files.status,
+        })
+        .from(files)
+        .where(
+          and(
+            eq(files.id, fileId),
+            eq(files.userId, user.id),
+            isNull(files.deletedAt),
+            isNull(files.dataPurgedAt),
+          ),
+        )
+        .limit(1);
+
+      if (
+        current &&
+        (current.status === "queued" ||
+          current.status === "processing" ||
+          current.status === "completed")
+      ) {
+        return NextResponse.json({
+          success: true,
+          fileId,
+          status: current.status,
+          message: "PDF upload has already been finalized.",
+        });
+      }
+
       return errorResponse("Upload is incomplete or no longer active.", 409);
     }
 
     return NextResponse.json({
       success: true,
-      fileId,
-      status: "queued",
-      message: "PDF uploaded and queued for processing.",
+      fileId: queuedFile.id,
+      status: queuedFile.status,
+      message:
+        "PDF uploaded successfully. Background processing has been scheduled.",
     });
   } catch (error) {
-    console.error("Complete upload error:", error);
+    console.error("[Upload] Finalization failed:", error);
 
-    return errorResponse("Failed to complete upload.", 500);
+    return internalError();
   }
 }

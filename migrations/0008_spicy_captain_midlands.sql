@@ -1,0 +1,1 @@
+ALTER TABLE "files" ALTER COLUMN "user_id" SET NOT NULL;
