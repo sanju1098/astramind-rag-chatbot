@@ -20,7 +20,6 @@ function formatFileSize(bytes: number): string {
 export async function getUploadedFiles() {
   try {
     const user = await getCurrentUser();
-
     if (!user) {
       return {
         success: false,
@@ -92,7 +91,6 @@ export async function getUploadedFiles() {
 export async function deleteUploadedFile(fileId: number) {
   try {
     const user = await getCurrentUser();
-
     if (!user) {
       return {
         success: false,
@@ -170,7 +168,6 @@ export async function deleteUploadedFile(fileId: number) {
 export async function retryUploadedFile(fileId: number) {
   try {
     const user = await getCurrentUser();
-
     if (!user) {
       return {
         success: false,

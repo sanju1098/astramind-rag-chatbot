@@ -3,13 +3,12 @@
 import { MessageSquare, Upload } from "lucide-react";
 import Link from "next/link";
 import { FaGithub } from "react-icons/fa";
-import { ChatDemo } from "@/components/ChatDemo";
-import { CountUp } from "@/components/CountUp";
-import { IconTile } from "@/components/IconTile";
-import { QuickStart } from "@/components/QuickStart";
+import { ChatDemo } from "@/components/chat-demo";
+import { CountUp } from "@/components/count-up";
+import { IconTile } from "@/components/icon-tile";
+import { QuickStart } from "@/components/quick-start";
 import { Reveal } from "@/components/Reveal";
-import { Section } from "@/components/Section";
-import { SectionHeading } from "@/components/SectionHeading";
+import { SectionHeading } from "@/components/section-heading";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -19,6 +18,7 @@ import {
 } from "@/components/ui/card";
 import { capabilities, features, stats, steps, useCases } from "@/content";
 import { cn } from "@/lib/utils";
+import { Section } from "@/components/sections";
 
 const cardHover =
   "group h-full transition-all duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-md";

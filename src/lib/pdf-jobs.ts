@@ -1,14 +1,8 @@
 import { randomUUID } from "node:crypto";
-
 import { and, eq, isNull, sql } from "drizzle-orm";
-
 import { db } from "./db-config";
-
 import { files, type SelectFile } from "./db-schema";
-
 import { getRetryDelay, WORKER_CONFIG } from "./worker-config";
-
-// Types
 
 export type PdfJob = SelectFile & {
   workerId: string;
@@ -20,8 +14,6 @@ type ProgressUpdate = {
   processedChunks?: number;
   chunkCount?: number;
 };
-
-// Errors
 
 export class JobLeaseLostError extends Error {
   constructor(fileId: number) {
@@ -37,8 +29,6 @@ export class PermanentJobError extends Error {
   }
 }
 
-// Database-level ownership check
-
 export function ownedJobCondition(job: PdfJob) {
   return sql`
     id = ${job.id}
@@ -50,8 +40,6 @@ export function ownedJobCondition(job: PdfJob) {
   `;
 }
 
-// Claim next available job
-
 export async function claimNextJob(workerId: string): Promise<PdfJob | null> {
   const leaseToken = randomUUID();
 
@@ -59,12 +47,9 @@ export async function claimNextJob(workerId: string): Promise<PdfJob | null> {
     .update(files)
     .set({
       status: "processing",
-
       workerId,
       leaseToken,
-
       heartbeatAt: sql`NOW()`,
-
       leaseExpiresAt: sql`
         NOW() +
         (
@@ -73,12 +58,8 @@ export async function claimNextJob(workerId: string): Promise<PdfJob | null> {
         )
       `,
 
-      attemptCount: sql`
-        ${files.attemptCount} + 1
-      `,
-
+      attemptCount: sql` ${files.attemptCount} + 1 `,
       nextRetryAt: null,
-
       progress: sql`
   CASE
     WHEN ${files.chunksPrepared}
@@ -104,11 +85,8 @@ export async function claimNextJob(workerId: string): Promise<PdfJob | null> {
 `,
 
       errorMessage: null,
-
       processingStartedAt: sql`NOW()`,
-
       processingCompletedAt: null,
-
       updatedAt: sql`NOW()`,
     })
     .where(
@@ -132,7 +110,6 @@ export async function claimNextJob(workerId: string): Promise<PdfJob | null> {
         ),
 
         eq(files.status, "queued"),
-
         isNull(files.deletedAt),
       ),
     )
@@ -149,14 +126,11 @@ export async function claimNextJob(workerId: string): Promise<PdfJob | null> {
   };
 }
 
-// Renew job lease
-
 export async function renewJobLease(job: PdfJob): Promise<boolean> {
   const [updated] = await db
     .update(files)
     .set({
       heartbeatAt: sql`NOW()`,
-
       leaseExpiresAt: sql`
         NOW() +
         (
@@ -173,8 +147,6 @@ export async function renewJobLease(job: PdfJob): Promise<boolean> {
   return Boolean(updated);
 }
 
-// Verify that this worker still owns the job
-
 export async function assertJobOwnership(job: PdfJob): Promise<void> {
   const [file] = await db
     .select({
@@ -189,8 +161,6 @@ export async function assertJobOwnership(job: PdfJob): Promise<void> {
   }
 }
 
-// Update progress only if the worker owns the job
-
 export async function updateJobProgress(
   job: PdfJob,
   update: ProgressUpdate,
@@ -199,19 +169,16 @@ export async function updateJobProgress(
     .update(files)
     .set({
       progress: update.progress,
-
       ...(update.processedChunks !== undefined
         ? {
             processedChunks: update.processedChunks,
           }
         : {}),
-
       ...(update.chunkCount !== undefined
         ? {
             chunkCount: update.chunkCount,
           }
         : {}),
-
       updatedAt: sql`NOW()`,
     })
     .where(ownedJobCondition(job))
@@ -223,10 +190,6 @@ export async function updateJobProgress(
     throw new JobLeaseLostError(job.id);
   }
 }
-
-// Complete the job and remove temporary PDF parts.
-//
-// Both operations occur in one atomic SQL statement.
 
 export async function completeJob(
   job: PdfJob,
@@ -291,23 +254,16 @@ RETURNING id
   }
 }
 
-// Handle processing failure
-
 export async function failJob(
   job: PdfJob,
   error: unknown,
 ): Promise<"queued" | "failed" | "lost"> {
   const errorMessage =
     error instanceof Error ? error.message : "Unknown PDF processing error.";
-
   const permanentFailure = error instanceof PermanentJobError;
-
   const shouldRetry = !permanentFailure && job.attemptCount < job.maxAttempts;
-
   const nextStatus = shouldRetry ? "queued" : "failed";
-
   const retryDelay = getRetryDelay(job.attemptCount);
-
   const publicMessage = shouldRetry
     ? "Processing interrupted. Saved progress will be resumed."
     : permanentFailure
@@ -324,13 +280,10 @@ export async function failJob(
     : sql`NULL`;
 
   const completedAt = shouldRetry ? sql`NULL` : sql`NOW()`;
-
   const result = await db.execute(sql`
     UPDATE files
-
     SET
       status = ${nextStatus}::file_status,
-
       progress = CASE
         WHEN chunks_prepared
         THEN progress
@@ -355,18 +308,13 @@ export async function failJob(
       lease_expires_at = NULL,
 
       next_retry_at = ${nextRetryAt},
-
       last_error =
         ${errorMessage.slice(0, 2000)},
-
       error_message =
         ${publicMessage},
-
       processing_completed_at =
         ${completedAt},
-
       updated_at = NOW()
-
     WHERE ${ownedJobCondition(job)}
 
     RETURNING id
@@ -374,14 +322,10 @@ export async function failJob(
 
   if (result.rows.length === 0) {
     await assertJobOwnership(job);
-
     throw new Error("Cannot complete PDF: embedding checkpoint is incomplete.");
   }
-
   return nextStatus;
 }
-
-// Recover jobs whose workers stopped sending heartbeats.
 
 export async function recoverExpiredJobs() {
   const result = await db.execute(sql`
@@ -390,64 +334,49 @@ export async function recoverExpiredJobs() {
         id,
         attempt_count,
         max_attempts
-
       FROM files
-
       WHERE status = 'processing'
         AND deleted_at IS NULL
         AND (
           lease_expires_at IS NULL
           OR lease_expires_at <= NOW()
         )
-
       ORDER BY id
-
       LIMIT 20
-
       FOR UPDATE SKIP LOCKED
     )
 
     UPDATE files AS f
-
     SET
       status = CASE
         WHEN expired_jobs.attempt_count
           >= expired_jobs.max_attempts
-
         THEN 'failed'::file_status
-
         ELSE 'queued'::file_status
       END,
-
       progress = CASE
         WHEN f.chunks_prepared
         THEN f.progress
         ELSE 0
       END,
-
       processed_chunks = CASE
         WHEN f.chunks_prepared
         THEN f.processed_chunks
         ELSE 0
       END,
-
       chunk_count = CASE
         WHEN f.chunks_prepared
         THEN f.chunk_count
         ELSE 0
       END,
-
       worker_id = NULL,
       lease_token = NULL,
       heartbeat_at = NULL,
       lease_expires_at = NULL,
-
       next_retry_at = CASE
         WHEN expired_jobs.attempt_count
           >= expired_jobs.max_attempts
-
         THEN NULL
-
         ELSE NOW() + (
           LEAST(
             ${WORKER_CONFIG.MAX_RETRY_DELAY_MS},

@@ -1,5 +1,4 @@
 import { parentPort, workerData } from "node:worker_threads";
-
 import PDFParser from "pdf2json";
 
 if (!parentPort) {
@@ -36,22 +35,17 @@ function extractPdf(filePath) {
     parser.once("pdfParser_dataReady", (data) => {
       try {
         const pages = data.Pages ?? [];
-
         const pageTexts = [];
-
         for (const page of pages) {
           const text = (page.Texts ?? [])
             .map((item) =>
               (item.R ?? []).map((run) => decodeText(run.T ?? "")).join(""),
             )
             .join(" ");
-
           pageTexts.push(text);
         }
-
         resolve({
           text: sanitizeText(pageTexts.join("\n\n")),
-
           pageCount: pages.length,
         });
       } catch (error) {
@@ -71,15 +65,12 @@ async function main() {
 
     parentPort.postMessage({
       success: true,
-
       text: result.text,
-
       pageCount: result.pageCount,
     });
   } catch (error) {
     parentPort.postMessage({
       success: false,
-
       message:
         error instanceof Error ? error.message : "PDF extraction failed.",
     });

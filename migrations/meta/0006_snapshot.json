@@ -105,12 +105,8 @@
           "name": "documents_file_id_files_id_fk",
           "tableFrom": "documents",
           "tableTo": "files",
-          "columnsFrom": [
-            "file_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["file_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -163,12 +159,8 @@
           "name": "file_upload_parts_file_id_files_id_fk",
           "tableFrom": "file_upload_parts",
           "tableTo": "files",
-          "columnsFrom": [
-            "file_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["file_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -176,10 +168,7 @@
       "compositePrimaryKeys": {
         "file_upload_parts_file_id_part_number_pk": {
           "name": "file_upload_parts_file_id_part_number_pk",
-          "columns": [
-            "file_id",
-            "part_number"
-          ]
+          "columns": ["file_id", "part_number"]
         }
       },
       "uniqueConstraints": {},
@@ -499,13 +488,7 @@
     "public.file_status": {
       "name": "file_status",
       "schema": "public",
-      "values": [
-        "uploading",
-        "queued",
-        "processing",
-        "completed",
-        "failed"
-      ]
+      "values": ["uploading", "queued", "processing", "completed", "failed"]
     }
   },
   "schemas": {},

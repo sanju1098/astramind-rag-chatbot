@@ -1,22 +1,17 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-
 import {
   forbiddenResponse,
   getRequestUser,
   hasTrustedOrigin,
   unauthorizedResponse,
 } from "@/lib/auth-utils";
-
 import { db } from "@/lib/db-config";
 import { files, fileUploadParts } from "@/lib/db-schema";
-
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
-
 import { SECURITY_CONFIG } from "@/lib/security-config";
 import { reserveUpload } from "@/lib/storage-quota";
-
 import {
   getTotalParts,
   MAX_FILE_SIZE,
@@ -80,25 +75,18 @@ async function readLimitedBody(
   }
 
   const chunks: Uint8Array[] = [];
-
   let totalBytes = 0;
-
   try {
     while (true) {
       const { done, value } = await reader.read();
-
       if (done) break;
-
       totalBytes += value.byteLength;
-
       if (totalBytes > maxBytes) {
         await reader.cancel();
         return null;
       }
-
       chunks.push(value);
     }
-
     return Buffer.concat(chunks);
   } finally {
     reader.releaseLock();
@@ -113,7 +101,6 @@ async function readLimitedBody(
 export async function POST(request: Request) {
   try {
     const user = await getRequestUser(request);
-
     if (!user) {
       return unauthorizedResponse();
     }
@@ -133,13 +120,11 @@ export async function POST(request: Request) {
     }
 
     const rawBody = await readLimitedBody(request, 16 * 1024);
-
     if (!rawBody) {
       return errorResponse("Invalid or oversized upload request.", 413);
     }
 
     let body: unknown;
-
     try {
       body = JSON.parse(rawBody.toString("utf8"));
     } catch {
@@ -147,7 +132,6 @@ export async function POST(request: Request) {
     }
 
     const parsed = initializeSchema.safeParse(body);
-
     if (!parsed.success) {
       return errorResponse(
         "Invalid PDF metadata. Maximum file size is 500 MB.",
@@ -155,7 +139,6 @@ export async function POST(request: Request) {
     }
 
     const { name, type, size } = parsed.data;
-
     const validationError = validatePdfFile({
       name,
       type,
@@ -185,7 +168,6 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("[Upload] Initialization failed:", error);
-
     return internalError();
   }
 }
@@ -198,7 +180,6 @@ export async function POST(request: Request) {
 export async function PUT(request: Request) {
   try {
     const user = await getRequestUser(request);
-
     if (!user) {
       return unauthorizedResponse();
     }
@@ -218,7 +199,6 @@ export async function PUT(request: Request) {
     }
 
     const url = new URL(request.url);
-
     const rawFileId = url.searchParams.get("fileId");
     const rawPartNumber = url.searchParams.get("partNumber");
 
@@ -232,7 +212,6 @@ export async function PUT(request: Request) {
     }
 
     const parsedFileId = fileIdSchema.safeParse(rawFileId);
-
     const parsedPartNumber = partNumberSchema.safeParse(rawPartNumber);
 
     if (!parsedFileId.success || !parsedPartNumber.success) {
@@ -367,7 +346,6 @@ export async function PUT(request: Request) {
     });
   } catch (error) {
     console.error("[Upload] Part upload failed:", error);
-
     return internalError();
   }
 }
@@ -381,7 +359,6 @@ export async function PUT(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const user = await getRequestUser(request);
-
     if (!user) {
       return unauthorizedResponse();
     }
@@ -401,13 +378,11 @@ export async function PATCH(request: Request) {
     }
 
     const rawBody = await readLimitedBody(request, 4096);
-
     if (!rawBody) {
       return errorResponse("Invalid upload completion request.");
     }
 
     let body: unknown;
-
     try {
       body = JSON.parse(rawBody.toString("utf8"));
     } catch {
@@ -425,7 +400,6 @@ export async function PATCH(request: Request) {
     }
 
     const { fileId } = parsed.data;
-
     const [file] = await db
       .select({
         id: files.id,
@@ -466,7 +440,6 @@ export async function PATCH(request: Request) {
     }
 
     const expectedParts = getTotalParts(file.size);
-
     const [queuedFile] = await db
       .update(files)
       .set({
@@ -507,7 +480,6 @@ export async function PATCH(request: Request) {
       });
 
     if (!queuedFile) {
-      // Another finalization request may have won.
       const [current] = await db
         .select({
           status: files.status,
@@ -536,7 +508,6 @@ export async function PATCH(request: Request) {
           message: "PDF upload has already been finalized.",
         });
       }
-
       return errorResponse("Upload is incomplete or no longer active.", 409);
     }
 
@@ -549,7 +520,6 @@ export async function PATCH(request: Request) {
     });
   } catch (error) {
     console.error("[Upload] Finalization failed:", error);
-
     return internalError();
   }
 }

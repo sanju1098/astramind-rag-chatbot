@@ -42,7 +42,7 @@ export const stats: {
   label: string;
   icon: LucideIcon;
 }[] = [
-  { end: 10, suffix: " MB", label: "Maximum file size", icon: FileText },
+  { end: 500, suffix: " MB", label: "Maximum file size", icon: FileText },
   { end: 1536, suffix: "", label: "Embedding dimensions", icon: Boxes },
   { end: 5, suffix: "", label: "Top matches per query", icon: Target },
   { end: 3, suffix: "", label: "Steps to first answer", icon: Zap },

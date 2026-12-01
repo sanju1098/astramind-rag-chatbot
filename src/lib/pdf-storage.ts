@@ -1,23 +1,16 @@
 import { mkdtemp, open, rm } from "node:fs/promises";
-
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
 import { and, eq } from "drizzle-orm";
-
 import { db } from "./db-config";
-
 import { fileUploadParts } from "./db-schema";
-
 import {
   assertJobOwnership,
   PermanentJobError,
   updateJobProgress,
   type PdfJob,
 } from "./pdf-jobs";
-
 import { getTotalParts, UPLOAD_PART_SIZE } from "./upload-config";
-
 import { WORKER_CONFIG } from "./worker-config";
 
 export type TemporaryPdf = {
@@ -38,7 +31,6 @@ export async function reconstructPdfToDisk(
   );
 
   const filePath = join(directory, "document.pdf");
-
   const cleanup = async () => {
     await rm(directory, {
       recursive: true,
@@ -48,17 +40,12 @@ export async function reconstructPdfToDisk(
 
   try {
     const handle = await open(filePath, "wx");
-
     let offset = 0;
-
     const totalParts = getTotalParts(job.size);
-
     try {
       for (let partNumber = 0; partNumber < totalParts; partNumber++) {
         signal.throwIfAborted();
-
         await assertJobOwnership(job);
-
         const [part] = await db
           .select({
             data: fileUploadParts.data,
@@ -78,13 +65,11 @@ export async function reconstructPdfToDisk(
         }
 
         const expectedSize = Math.min(UPLOAD_PART_SIZE, job.size - offset);
-
         if (part.size !== expectedSize || part.data.length !== expectedSize) {
           throw new PermanentJobError("PDF upload data is corrupted.");
         }
 
         let written = 0;
-
         while (written < part.data.length) {
           const result = await handle.write(
             part.data,
@@ -96,12 +81,10 @@ export async function reconstructPdfToDisk(
           if (result.bytesWritten === 0) {
             throw new Error("Unable to write PDF data.");
           }
-
           written += result.bytesWritten;
         }
 
         offset += written;
-
         await updateJobProgress(job, {
           progress: Math.round(((partNumber + 1) / totalParts) * 10),
         });
@@ -113,7 +96,6 @@ export async function reconstructPdfToDisk(
     } finally {
       await handle.close();
     }
-
     console.log(`[Storage] PDF ${job.id} reconstructed on disk`);
 
     return {
@@ -125,7 +107,6 @@ export async function reconstructPdfToDisk(
     await cleanup().catch((cleanupError) => {
       console.error("[Storage] Cleanup failed:", cleanupError);
     });
-
     throw error;
   }
 }

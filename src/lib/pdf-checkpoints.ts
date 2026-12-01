@@ -1,7 +1,5 @@
 import { sql } from "drizzle-orm";
-
 import { db } from "./db-config";
-
 import {
   assertJobOwnership,
   JobLeaseLostError,
@@ -20,8 +18,6 @@ export type ChunkEmbedding = {
   embedding: number[];
 };
 
-// Get the current processing checkpoint
-
 export async function getCheckpoint(job: PdfJob) {
   const result = await db.execute(sql`
     SELECT
@@ -33,24 +29,16 @@ export async function getCheckpoint(job: PdfJob) {
   `);
 
   const row = result.rows[0];
-
   if (!row) {
     throw new JobLeaseLostError(job.id);
   }
 
   return {
     chunksPrepared: row.chunks_prepared === true,
-
     chunkCount: Number(row.chunk_count),
-
     processedChunks: Number(row.processed_chunks),
   };
 }
-
-// Remove incomplete chunk preparation.
-//
-// This only runs when the chunk preparation
-// checkpoint has not been completed.
 
 export async function resetIncompleteChunks(job: PdfJob): Promise<void> {
   const result = await db.execute(sql`
@@ -87,8 +75,6 @@ export async function resetIncompleteChunks(job: PdfJob): Promise<void> {
   }
 }
 
-// Save text chunks without embeddings
-
 export async function saveTextChunks(
   job: PdfJob,
   chunks: string[],
@@ -97,7 +83,6 @@ export async function saveTextChunks(
   if (chunks.length === 0) {
     return;
   }
-
   const values = sql.join(
     chunks.map((content, index) => {
       return sql`
@@ -157,15 +142,12 @@ export async function saveTextChunks(
   }
 }
 
-// Mark all text chunks as prepared
-
 export async function markChunksPrepared(
   job: PdfJob,
   totalChunks: number,
 ): Promise<void> {
   const result = await db.execute(sql`
     UPDATE files
-
     SET
       chunks_prepared = TRUE,
       chunk_count = ${totalChunks},
@@ -190,14 +172,11 @@ export async function markChunksPrepared(
   }
 }
 
-// Fetch only chunks without embeddings
-
 export async function getPendingChunks(
   job: PdfJob,
   limit: number,
 ): Promise<PendingChunk[]> {
   await assertJobOwnership(job);
-
   const result = await db.execute(sql`
     SELECT
       id,
@@ -217,15 +196,10 @@ export async function getPendingChunks(
 
   return result.rows.map((row) => ({
     id: Number(row.id),
-
     chunkIndex: Number(row.chunk_index),
-
     content: String(row.content),
   }));
 }
-
-// Save generated embeddings and update
-// the progress checkpoint atomically.
 
 export async function saveEmbeddingCheckpoint(
   job: PdfJob,
@@ -238,7 +212,6 @@ export async function saveEmbeddingCheckpoint(
   const values = sql.join(
     batch.map((item) => {
       const vector = `[${item.embedding.join(",")}]`;
-
       return sql`
         (
           ${item.id}::integer,
@@ -324,11 +297,8 @@ export async function saveEmbeddingCheckpoint(
   }
 }
 
-// Verify the actual database checkpoint
-
 export async function getEmbeddingCounts(job: PdfJob) {
   await assertJobOwnership(job);
-
   const result = await db.execute(sql`
     SELECT
       COUNT(*)::integer AS total,
@@ -343,10 +313,8 @@ export async function getEmbeddingCounts(job: PdfJob) {
   `);
 
   const row = result.rows[0];
-
   return {
     total: Number(row?.total ?? 0),
-
     completed: Number(row?.completed ?? 0),
   };
 }
