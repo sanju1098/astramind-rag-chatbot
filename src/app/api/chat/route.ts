@@ -22,19 +22,56 @@ const MAX_CONTEXT_LENGTH = 12000;
 const RETRIEVAL_LIMIT = 10;
 const SIMILARITY_THRESHOLD = 0.5;
 
-const messageSchema = z.object({
-  id: z.string().min(1).max(200),
-  role: z.enum(["user", "assistant"]),
-  parts: z
-    .array(
-      z.object({
-        type: z.literal("text"),
-        text: z.string().max(SECURITY_CONFIG.MAX_MESSAGE_LENGTH),
-      }),
-    )
-    .min(1)
-    .max(10),
+const textPartSchema = z.object({
+  type: z.literal("text"),
+  text: z.string().max(SECURITY_CONFIG.MAX_CHAT_REQUEST_BYTES),
 });
+
+const reasoningPartSchema = z.object({
+  type: z.literal("reasoning"),
+  text: z.string().max(SECURITY_CONFIG.MAX_CHAT_REQUEST_BYTES),
+});
+
+const stepStartPartSchema = z.object({
+  type: z.literal("step-start"),
+});
+
+const messagePartSchema = z.discriminatedUnion("type", [
+  textPartSchema,
+  reasoningPartSchema,
+  stepStartPartSchema,
+]);
+
+const messageSchema = z
+  .object({
+    id: z.string().min(1).max(200),
+    role: z.enum(["user", "assistant"]),
+    parts: z.array(messagePartSchema).min(1).max(100),
+  })
+  .superRefine((message, ctx) => {
+    if (message.role !== "user") return;
+
+    if (message.parts.some((part) => part.type !== "text")) {
+      ctx.addIssue({
+        code: "custom",
+        message: "User messages must contain only text.",
+        path: ["parts"],
+      });
+    }
+
+    const text = message.parts
+      .filter((part) => part.type === "text")
+      .map((part) => part.text)
+      .join("\n");
+
+    if (!text.trim() || text.length > SECURITY_CONFIG.MAX_MESSAGE_LENGTH) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Invalid user message length.",
+        path: ["parts"],
+      });
+    }
+  });
 
 const chatSchema = z.object({
   messages: z
@@ -132,7 +169,20 @@ export async function POST(request: Request) {
       return errorResponse("Invalid chat messages.");
     }
 
-    const { messages } = parsed.data;
+    const messages: UIMessage[] = parsed.data.messages
+      .map((message) => ({
+        id: message.id,
+        role: message.role,
+        parts: message.parts
+          .filter((part) => part.type === "text")
+          .map((part) => ({
+            type: "text" as const,
+            text: part.text,
+          })),
+      }))
+      .filter((message) =>
+        message.parts.some((part) => part.type === "text" && part.text.trim()),
+      );
     const lastMessage = messages[messages.length - 1];
 
     if (!lastMessage || lastMessage.role !== "user") {
@@ -140,6 +190,7 @@ export async function POST(request: Request) {
     }
 
     const query = lastMessage.parts
+      .filter((part) => part.type === "text")
       .map((part) => part.text)
       .join("\n")
       .trim();
@@ -178,7 +229,9 @@ export async function POST(request: Request) {
     Authorized document context: ${context || "No relevant documents were found."}
 `;
     const recentMessages = messages.slice(-5);
-const modelMessages = await convertToModelMessages(recentMessages as UIMessage[]);
+    const modelMessages = await convertToModelMessages(
+      recentMessages as UIMessage[],
+    );
 
     const result = streamText({
       model: groq("openai/gpt-oss-20b"),
@@ -193,6 +246,7 @@ const modelMessages = await convertToModelMessages(recentMessages as UIMessage[]
     });
 
     return result.toUIMessageStreamResponse({
+      sendReasoning: false,
       headers: { "Cache-Control": "no-store" },
       onError: () => "Unable to generate a response. Please try again.",
     });

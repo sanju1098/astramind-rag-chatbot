@@ -3,11 +3,10 @@
 import type { ChatStatus, FileUIPart } from "ai";
 import {
   ImageIcon,
-  Loader2Icon,
   MicIcon,
   PaperclipIcon,
   PlusIcon,
-  SendIcon,
+  ArrowUpIcon,
   SquareIcon,
   XIcon,
 } from "lucide-react";
@@ -76,9 +75,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-// ============================================================================
-// Provider Context & Types
-// ============================================================================
 
 export type AttachmentsContext = {
   files: (FileUIPart & { id: string })[];
@@ -402,16 +398,13 @@ export function PromptInputAttachments({
 
 export type PromptInputActionAddAttachmentsProps = ComponentProps<
   typeof DropdownMenuItem
-> & {
-  label?: string;
-};
+> & { label?: string };
 
 export const PromptInputActionAddAttachments = ({
   label = "Add photos or files",
   ...props
 }: PromptInputActionAddAttachmentsProps) => {
   const attachments = usePromptInputAttachments();
-
   return (
     <DropdownMenuItem
       {...props}
@@ -556,9 +549,17 @@ export const PromptInput = ({
     [matchesAccept, maxFiles, maxFileSize, onError],
   );
 
-  const add = usingProvider
-    ? (files: File[] | FileList) => controller.attachments.add(files)
-    : addLocal;
+  const add = useCallback(
+    (incomingFiles: File[] | FileList) => {
+      if (maxFiles === 0) return;
+      if (usingProvider) {
+        controller.attachments.add(incomingFiles);
+        return;
+      }
+      addLocal(incomingFiles);
+    },
+    [maxFiles, usingProvider, controller, addLocal],
+  );
 
   const remove = usingProvider
     ? (id: string) => controller.attachments.remove(id)
@@ -767,7 +768,9 @@ export const PromptInput = ({
         onSubmit={handleSubmit}
         {...props}
       >
-        <InputGroup>{children}</InputGroup>
+        <InputGroup className="h-auto rounded-xl border-input bg-card shadow-none">
+          {children}
+        </InputGroup>{" "}
       </form>
     </>
   );
@@ -806,7 +809,11 @@ export const PromptInputTextarea = ({
 
   const handleKeyDown: KeyboardEventHandler<HTMLTextAreaElement> = (e) => {
     if (e.key === "Enter") {
-      if (isComposing || e.nativeEvent.isComposing) {
+      if (
+        isComposing ||
+        e.nativeEvent.isComposing ||
+        e.nativeEvent.keyCode === 229
+      ) {
         return;
       }
       if (e.shiftKey) {
@@ -998,26 +1005,24 @@ export const PromptInputSubmit = ({
   children,
   ...props
 }: PromptInputSubmitProps) => {
-  let Icon = <SendIcon className="size-4" />;
-
-  if (status === "submitted") {
-    Icon = <Loader2Icon className="size-4 animate-spin" />;
-  } else if (status === "streaming") {
-    Icon = <SquareIcon className="size-4" />;
-    // } else if (status === "error") {
-    //   Icon = <XIcon className="size-4" />;
-  }
+  const busy = status === "submitted" || status === "streaming";
 
   return (
     <InputGroupButton
-      aria-label="Submit"
-      className={cn(className)}
+      aria-label={busy ? "Stop generation" : "Send message"}
+      title={busy ? "Stop generation" : "Send message"}
+      className={cn("shrink-0 rounded-md transition-colors", className)}
       size={size}
-      type="submit"
+      type={busy ? "button" : "submit"}
       variant={variant}
       {...props}
     >
-      {children ?? Icon}
+      {children ??
+        (busy ? (
+          <SquareIcon className="size-3.5 fill-current" />
+        ) : (
+          <ArrowUpIcon className="size-4" />
+        ))}
     </InputGroupButton>
   );
 };
@@ -1110,16 +1115,12 @@ export const PromptInputSpeechButton = ({
       speechRecognition.onstart = () => {
         setIsListening(true);
       };
-
       speechRecognition.onend = () => {
         setIsListening(false);
       };
-
       speechRecognition.onresult = (event) => {
         let finalTranscript = "";
-
         const results = Array.from(event.results);
-
         for (const result of results) {
           if (result.isFinal) {
             finalTranscript += result[0].transcript;
@@ -1137,16 +1138,13 @@ export const PromptInputSpeechButton = ({
           onTranscriptionChange?.(newValue);
         }
       };
-
       speechRecognition.onerror = (event) => {
         console.error("Speech recognition error:", event.error);
         setIsListening(false);
       };
-
       recognitionRef.current = speechRecognition;
       setRecognition(speechRecognition);
     }
-
     return () => {
       if (recognitionRef.current) {
         recognitionRef.current.stop();

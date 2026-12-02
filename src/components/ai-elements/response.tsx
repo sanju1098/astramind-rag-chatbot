@@ -4,19 +4,16 @@ import { type ComponentProps, memo } from "react";
 import { Streamdown } from "streamdown";
 import { cn } from "@/lib/utils";
 
-type ResponseProps = ComponentProps<typeof Streamdown>;
+export type ResponseProps = ComponentProps<typeof Streamdown>;
 
-export const Response = memo(
-  ({ className, ...props }: ResponseProps) => (
+export const Response = memo(function Response({
+  className,
+  ...props
+}: ResponseProps) {
+  return (
     <Streamdown
-      className={cn(
-        "size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
-        className,
-      )}
+      className={cn("chat-markdown min-w-0 w-full", className)}
       {...props}
     />
-  ),
-  (prevProps, nextProps) => prevProps.children === nextProps.children,
-);
-
-Response.displayName = "Response";
+  );
+});

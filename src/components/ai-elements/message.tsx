@@ -11,8 +11,8 @@ export type MessageProps = HTMLAttributes<HTMLDivElement> & {
 export const Message = ({ className, from, ...props }: MessageProps) => (
   <div
     className={cn(
-      "group flex w-full items-end justify-end gap-2 py-4",
-      from === "user" ? "is-user" : "is-assistant flex-row-reverse justify-end",
+      "group flex w-full min-w-0 flex-col",
+      from === "user" ? "is-user items-end" : "is-assistant items-start",
       className,
     )}
     {...props}
@@ -20,23 +20,30 @@ export const Message = ({ className, from, ...props }: MessageProps) => (
 );
 
 const messageContentVariants = cva(
-  "is-user:dark flex flex-col gap-2 overflow-hidden rounded-lg text-sm sm:text-base",
+  "min-w-0 text-sm leading-relaxed sm:text-base",
   {
     variants: {
       variant: {
         contained: [
-          "max-w-[95%] sm:max-w-[85%] lg:max-w-[80%] px-3 py-2 sm:px-4 sm:py-3",
-          "group-[.is-user]:bg-primary group-[.is-user]:text-primary-foreground",
-          "group-[.is-assistant]:bg-secondary group-[.is-assistant]:text-foreground",
+          "max-w-[90%] rounded-xl border px-4 py-3",
+          "group-[.is-user]:bg-secondary",
+          "group-[.is-assistant]:bg-card",
         ],
         flat: [
-          "group-[.is-user]:max-w-[95%] sm:group-[.is-user]:max-w-[85%] lg:group-[.is-user]:max-w-[80%] group-[.is-user]:bg-secondary group-[.is-user]:px-3 group-[.is-user]:py-2 sm:group-[.is-user]:px-4 sm:group-[.is-user]:py-3 group-[.is-user]:text-foreground",
+          "group-[.is-user]:max-w-[90%]",
+          "sm:group-[.is-user]:max-w-[80%]",
+          "group-[.is-user]:rounded-xl",
+          "group-[.is-user]:border",
+          "group-[.is-user]:bg-secondary",
+          "group-[.is-user]:px-4",
+          "group-[.is-user]:py-3",
+          "group-[.is-assistant]:w-full",
           "group-[.is-assistant]:text-foreground",
         ],
       },
     },
     defaultVariants: {
-      variant: "contained",
+      variant: "flat",
     },
   },
 );
@@ -51,7 +58,7 @@ export const MessageContent = ({
   ...props
 }: MessageContentProps) => (
   <div
-    className={cn(messageContentVariants({ variant, className }))}
+    className={cn(messageContentVariants({ variant }), className)}
     {...props}
   >
     {children}
@@ -69,8 +76,10 @@ export const MessageAvatar = ({
   className,
   ...props
 }: MessageAvatarProps) => (
-  <Avatar className={cn("size-8 ring-1 ring-border", className)} {...props}>
-    <AvatarImage alt="" className="mt-0 mb-0" src={src} />
-    <AvatarFallback>{name?.slice(0, 2) || "ME"}</AvatarFallback>
+  <Avatar className={cn("size-8 border", className)} {...props}>
+    <AvatarImage src={src} alt="" />
+    <AvatarFallback className="bg-secondary text-xs">
+      {name?.slice(0, 2).toUpperCase() || "ME"}
+    </AvatarFallback>
   </Avatar>
 );
