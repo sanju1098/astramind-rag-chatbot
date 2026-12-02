@@ -9,7 +9,6 @@ import {
   useRef,
   useState,
 } from "react";
-
 import {
   CloudUpload,
   FileText,
@@ -18,11 +17,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-
 import { FileStatusBadge } from "@/components/file-status";
-
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,11 +30,9 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-
 import {
   Pagination,
   PaginationContent,
@@ -48,10 +42,7 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
-
-import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-
 import {
   Table,
   TableBody,
@@ -60,51 +51,33 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-
 import type { FileStatus } from "@/lib/db-schema";
-
 import { SECURITY_CONFIG } from "@/lib/security-config";
-
 import { uploadPdf } from "@/lib/upload-client";
-
 import { validatePdfFile } from "@/lib/upload-config";
-
 import { cn } from "@/lib/utils";
-
 import {
   deleteUploadedFile,
   getUploadedFiles,
   retryUploadedFile,
 } from "./actions";
 import { StorageUsage } from "@/lib/storage-usage";
+import { Progress } from "@/components/ui/progress";
 
 type UploadedFile = {
   id: number;
-
   name: string;
-
   type: string;
-
   size: number;
-
   formattedSize: string;
-
   status: FileStatus;
-
   progress: number;
-
   chunkCount: number;
-
   processedChunks: number;
-
   attemptCount: number;
-
   maxAttempts: number;
-
   nextRetryAt: Date | null;
-
   errorMessage: string | null;
-
   createdAt: Date;
 
   updatedAt: Date;

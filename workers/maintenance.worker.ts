@@ -2,7 +2,9 @@ import { runDatabaseMaintenance } from "../src/lib/db-maintenance";
 import { cleanupTemporaryDirectories } from "../src/lib/temp-cleanup";
 import { MAINTENANCE_CONFIG } from "../src/lib/maintenance-config";
 import { sleep } from "../src/lib/worker-config";
+import { createLogger, getErrorMetadata } from "../src/lib/logger";
 
+const logger = createLogger("maintenance-worker");
 let isRunning = true;
 const runOnce = process.argv.includes("--once");
 
@@ -44,9 +46,10 @@ async function idleWait(ms: number) {
 // Main maintenance worker
 async function startWorker() {
   console.log("Database Maintenance Worker Started");
-  console.log(
-    `[Maintenance] Interval: ${MAINTENANCE_CONFIG.INTERVAL_MS / 60000} minutes`,
-  );
+  logger.info("Maintenance worker started", {
+    intervalMs: MAINTENANCE_CONFIG.INTERVAL_MS,
+    runOnce,
+  });
 
   if (runOnce) {
     const successful = await executeMaintenanceCycle();
@@ -85,6 +88,8 @@ process.on("SIGTERM", () => shutdown("SIGTERM"));
 
 // Start worker
 startWorker().catch((error) => {
-  console.error("[Maintenance] Fatal error:", error);
+  logger.error("Fatal maintenance worker error", {
+    ...getErrorMetadata(error),
+  });
   process.exitCode = 1;
 });

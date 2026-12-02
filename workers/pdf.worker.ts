@@ -10,9 +10,11 @@ import {
 } from "../src/lib/pdf-jobs";
 import { processPdf } from "../src/lib/pdf-processor";
 import { sleep, WORKER_CONFIG } from "../src/lib/worker-config";
+import { createLogger, getErrorMetadata } from "../src/lib/logger";
 
 // Unique worker identifier
 const WORKER_ID = `${hostname()}-${process.pid}-${randomUUID()}`;
+const logger = createLogger("pdf-worker");
 
 let isRunning = true;
 let currentJob: PdfJob | null = null;
@@ -78,6 +80,14 @@ async function runRecovery(force = false): Promise<void> {
 // Process a claimed job
 async function executeJob(job: PdfJob): Promise<void> {
   currentJob = job;
+
+  const startedAt = Date.now();
+  logger.info("PDF processing started", {
+    fileId: job.id,
+    attempt: job.attemptCount,
+    maxAttempts: job.maxAttempts,
+  });
+
   const controller = new AbortController();
   const stopHeartbeat = startHeartbeat(job, controller);
   try {
@@ -85,11 +95,21 @@ async function executeJob(job: PdfJob): Promise<void> {
     console.log(`[Worker] Attempt ${job.attemptCount}/${job.maxAttempts}`);
     await processPdf(job, controller.signal);
     console.log(`[Worker] File ${job.id} completed`);
+    logger.info("PDF processing completed", {
+      fileId: job.id,
+      durationMs: Date.now() - startedAt,
+    });
   } catch (error) {
     if (error instanceof JobLeaseLostError || controller.signal.aborted) {
       console.warn(
         `[Worker] Stopped file ${job.id} because job ownership was lost`,
       );
+      logger.warn("PDF processing interrupted", {
+        fileId: job.id,
+        attempt: job.attemptCount,
+        durationMs: Date.now() - startedAt,
+        ...getErrorMetadata(error),
+      });
 
       // Do not modify the job.
       // Recovery will handle it after lease expiry.
@@ -148,7 +168,6 @@ async function startWorker() {
       }
 
       const job = await claimNextJob(WORKER_ID);
-
       if (!job) {
         await idleWait(WORKER_CONFIG.POLL_INTERVAL_MS);
         continue;
@@ -188,6 +207,8 @@ process.on("SIGTERM", () => shutdown("SIGTERM"));
 
 // Start worker
 startWorker().catch((error) => {
-  console.error("[Worker] Fatal error:", error);
+  logger.error("Fatal PDF worker error", {
+    ...getErrorMetadata(error),
+  });
   process.exitCode = 1;
 });

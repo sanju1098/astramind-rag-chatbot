@@ -1,7 +1,7 @@
 import { config } from "dotenv";
 import { defineConfig } from "drizzle-kit";
 
-config({ path: ".env.local" });
+config({ path: ".env", override: false });
 
 const databaseUrl = process.env.NEON_DATABASE_URL;
 if (!databaseUrl?.trim()) {
@@ -15,4 +15,6 @@ export default defineConfig({
   dbCredentials: {
     url: databaseUrl,
   },
+  verbose: true,
+  strict: true,
 });

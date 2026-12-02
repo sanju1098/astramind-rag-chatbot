@@ -1,0 +1,48 @@
+services:
+  pdf-worker:
+    container_name: astramind-pdf-worker
+
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+
+    image: astramind-worker:local
+
+    command:
+      - node
+      - --import
+      - tsx
+      - workers/pdf.worker.ts
+
+    environment:
+      NODE_ENV: production
+      NEON_DATABASE_URL: ${NEON_DATABASE_URL:?Required}
+      GOOGLE_GENERATIVE_AI_API_KEY: ${GOOGLE_GENERATIVE_AI_API_KEY:?Required}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 60s
+
+  maintenance-worker:
+    container_name: astramind-maintenance-worker
+    image: astramind-worker:local
+
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+
+    command:
+      - node
+      - --import
+      - tsx
+      - workers/maintenance.worker.ts
+
+    environment:
+      NODE_ENV: production
+      NEON_DATABASE_URL: ${NEON_DATABASE_URL:?Required}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 60s

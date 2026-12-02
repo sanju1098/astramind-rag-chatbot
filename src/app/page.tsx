@@ -7,7 +7,7 @@ import { ChatDemo } from "@/components/chat-demo";
 import { CountUp } from "@/components/count-up";
 import { IconTile } from "@/components/icon-tile";
 import { QuickStart } from "@/components/quick-start";
-import { Reveal } from "@/components/Reveal";
+import { Reveal } from "@/components/reveal";
 import { SectionHeading } from "@/components/section-heading";
 import { Button } from "@/components/ui/button";
 import {
