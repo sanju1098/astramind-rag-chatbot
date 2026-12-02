@@ -210,9 +210,6 @@ AUTH_REGISTRATION_ENABLED=true
 | NEON_DATABASE_URL            | Neon PostgreSQL connection string         |
 | GOOGLE_GENERATIVE_AI_API_KEY | API key for document and query embeddings |
 | GROQ_API_KEY                 | API key for AI response generation        |
-| BETTER_AUTH_SECRET           | Secret used for authentication security   |
-| BETTER_AUTH_URL              | Application base URL                      |
-| AUTH_REGISTRATION_ENABLED    | Enables or disables user registration     |
 
 Generate a secure authentication secret using:
 
