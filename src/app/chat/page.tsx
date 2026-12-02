@@ -12,6 +12,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Zap,
 } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -359,29 +360,49 @@ export default function RAGChatBot() {
               />
             </PromptInputBody>
 
-            <PromptInputFooter className="justify-between px-3 pb-3">
+            <PromptInputFooter className="justify-between gap-2 px-3 pb-3">
               <Link
                 href="/upload"
-                className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground"
+                className="inline-flex items-center gap-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
               >
                 <FileText className="size-4" />
-                <span>Document library</span>
+                <span className="hidden sm:inline">Document library</span>
+                <span className="sm:hidden">Documents</span>
               </Link>
 
-              <PromptInputSubmit
-                status={status}
-                type={busy ? "button" : "submit"}
-                onClick={busy ? () => void stop() : undefined}
-                disabled={!busy && !input.trim()}
-                aria-label={busy ? "Stop generation" : "Send message"}
-                className="size-9 rounded-md"
-              />
+              <div className="flex items-center gap-3">
+                <div
+                  className="flex items-center gap-1.5 text-xs text-muted-foreground"
+                  title="Response generation powered by Groq"
+                >
+                  <Zap className="size-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Powered by Groq</span>
+                  <span className="sm:hidden">Groq</span>
+                </div>
+
+                <PromptInputSubmit
+                  status={status}
+                  type={busy ? "button" : "submit"}
+                  onClick={busy ? () => void stop() : undefined}
+                  disabled={!busy && !input.trim()}
+                  aria-label={busy ? "Stop generation" : "Send message"}
+                  className="size-9 rounded-md"
+                />
+              </div>
             </PromptInputFooter>
           </PromptInput>
 
           <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
-            AI-generated answers may be inaccurate. Verify important information
-            against your documents.
+            AI-generated answers may be inaccurate. Verify important
+            information.{" "}
+            <Link
+              target="_blank"
+              rel="noopener noreferrer"
+              href="/privacy"
+              className="underline underline-offset-2 transition-colors hover:text-foreground"
+            >
+              Privacy Policy
+            </Link>
           </p>
         </div>
       </div>

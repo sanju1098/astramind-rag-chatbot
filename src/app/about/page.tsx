@@ -77,7 +77,7 @@ const architecture: ContentItem[] = [
   {
     icon: Layers,
     title: "Embedding generation",
-    text: "Extracted text is divided into overlapping chunks and converted into numerical representations using the Gemini embedding model.",
+    text: "Extracted document passages are divided into overlapping chunks and converted into 1,536-dimensional vector embeddings using Google Gemini. The same embedding model is used for search queries to maintain semantic compatibility.",
   },
   {
     icon: Database,
@@ -87,7 +87,7 @@ const architecture: ContentItem[] = [
   {
     icon: Workflow,
     title: "Retrieval-augmented generation",
-    text: "Question embeddings are compared against eligible document vectors. Retrieved passages are included in the model context before a response is generated.",
+    text: "User questions are converted into vector embeddings using Google Gemini. Relevant document passages are retrieved througg cosine similarity, assembled with recent conversation contexg and passed to Groq for streamed response generation.",
   },
 ];
 
@@ -103,10 +103,10 @@ const ingestionPipeline = [
 
 const retrievalPipeline = [
   "Authenticated request",
-  "Query embedding",
+  "Gemini query embedding",
   "Cosine similarity",
   "Context assembly",
-  "Gemini generation",
+  "Groq inference",
   "Response stream",
 ];
 
@@ -183,62 +183,67 @@ const stack = [
   {
     layer: "Application",
     tool: "Next.js + TypeScript",
-    use: "App Router, Server Components and API routes",
+    use: "Full-stack application architecture",
   },
   {
     layer: "Interface",
     tool: "Tailwind CSS + ShadCN UI",
-    use: "Design tokens and reusable interface components",
+    use: "Responsive and accessible user interface",
   },
   {
     layer: "AI integration",
-    tool: "Google Gemini + AI SDK",
-    use: "Language model integration and response streaming",
+    tool: "Vercel AI SDK",
+    use: "Model integration and streamed responses",
+  },
+  {
+    layer: "Language model inference",
+    tool: "Groq",
+    use: "Low-latency response generation using GPT-OSS",
   },
   {
     layer: "Embeddings",
-    tool: "Gemini Embedding",
-    use: "Document and query vector generation",
+    tool: "Google Gemini",
+    use: "1,536-dimensional document and query embeddings",
   },
   {
     layer: "Database",
     tool: "Neon PostgreSQL",
-    use: "Application data and persistent processing state",
+    use: "Persistent application and document storage",
   },
   {
     layer: "Vector retrieval",
     tool: "pgvector",
-    use: "Cosine similarity and HNSW vector indexing",
+    use: "Semantic similarity search and vector indexing",
   },
   {
     layer: "Database access",
     tool: "Drizzle ORM",
-    use: "Type-safe database queries and migrations",
+    use: "Type-safe database operations",
   },
   {
     layer: "Authentication",
     tool: "Better Auth",
-    use: "Account management and session validation",
+    use: "Session management and account authentication",
   },
   {
     layer: "PDF extraction",
     tool: "pdf2json",
-    use: "PDF parsing and text extraction",
+    use: "Text extraction from uploaded PDF documents",
   },
   {
     layer: "Text processing",
     tool: "LangChain Text Splitters",
-    use: "Recursive text splitting with overlapping chunks",
+    use: "Overlapping document chunk generation",
   },
   {
     layer: "Background services",
     tool: "Node.js + PostgreSQL",
-    use: "Persistent job execution and recovery",
+    use: "Asynchronous job processing and maintenance",
   },
   {
     layer: "Web infrastructure",
     tool: "Vercel",
-    use: "Web application and API deployment",
+    use: "Web application and API hosting",
   },
   {
     layer: "Containerization",
@@ -258,11 +263,11 @@ const limits = [
   },
   {
     title: "Processing duration",
-    text: "Execution time varies with document complexity, extracted text volume, worker resources and external embedding service availability.",
+    text: "Document processing depends on file size, extracted text volume, embedding provider limits and background worker availability. Queued documents require an active processing worker.",
   },
   {
     title: "Retrieval scope",
-    text: "The default retrieval configuration requests up to five relevant passages. Information outside the retrieved context may not be reflected in the generated response.",
+    text: "Responses are generated using up to ten relevant document passages and a limited window of recent conversation messages. The entire document is not sent to the language model.",
   },
   {
     title: "Generated output",
@@ -270,11 +275,11 @@ const limits = [
   },
   {
     title: "Service restrictions",
-    text: "Upload, storage, processing and API request limits apply. A document within the permitted file-size limit may still fail because of parsing complexity or resource constraints.",
+    text: "Document processing and response generation are subject to application quotas, external provider rate limits, token limits and infrastructure availability.",
   },
   {
     title: "External AI processing",
-    text: "Document text and user questions may be transmitted to Google Gemini for embedding and answer generation. Only submit information you are authorized to share with external AI services.",
+    text: "Google Gemini processes document passages and search queries for embedding generation. Groq processes questions, recent conversation messages and retrieved passages for response generation.",
   },
 ];
 
@@ -350,8 +355,8 @@ export default function AboutPage() {
           <p className="max-w-3xl text-base leading-relaxed text-muted-foreground sm:text-lg">
             AstraMind explores the practical implementation of
             retrieval-augmented generation through asynchronous document
-            ingestion, vector-based information retrieval and language model
-            integration.
+            ingestion, semantic information retrieval and low-latency language
+            model inference.
           </p>
 
           <p className="max-w-3xl text-base leading-relaxed text-muted-foreground sm:text-lg">

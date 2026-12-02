@@ -4,9 +4,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: "Terms of Use",
+  title: "Terms of Use | AstraMind",
   description:
-    "Understand the conditions, responsibilities and limitations associated with using AstraMind.",
+    "Review the terms, responsibilities and limitations associated with using AstraMind.",
 };
 
 const lastUpdated = "2 December 2026";
@@ -20,127 +20,223 @@ const sections: {
     id: "acceptance",
     title: "Acceptance of terms",
     body: (
-      <p>
-        By accessing or using AstraMind, you agree to these Terms of Use. If you
-        do not agree with these terms, you should discontinue use of the
-        application.
-      </p>
-    ),
-  },
-  {
-    id: "service",
-    title: "The service",
-    body: (
       <>
+        <p>These Terms of Use govern your access to and use of AstraMind.</p>
+
         <p>
-          AstraMind is a personal project that allows users to upload PDF
-          documents and ask questions using retrieval-augmented generation and
-          AI-assisted responses.
+          By creating an account, uploading documents or otherwise using the
+          application, you agree to these terms and acknowledge the data
+          processing practices described in our{" "}
+          <Link target="_blank" rel="noopener noreferrer" href="/privacy">
+            Privacy Policy
+          </Link>
+          .
         </p>
 
         <p>
-          Documents are prepared through background processing and become
-          available for retrieval after processing is successfully completed.
-        </p>
-
-        <p>
-          The application is provided on an as-available basis. Features,
-          availability and usage limits may change as the project evolves.
+          If you do not agree with these terms, you should discontinue use of
+          the application.
         </p>
       </>
     ),
   },
   {
-    id: "accounts",
-    title: "Account responsibilities",
+    id: "about-the-service",
+    title: "About the service",
     body: (
       <>
         <p>
-          An authenticated account is required to upload, manage and interact
-          with your documents.
+          AstraMind is a personal document question-answering application
+          designed to help users explore, understand and retrieve information
+          from uploaded PDF documents.
         </p>
 
-        <p>You are responsible for:</p>
+        <p>
+          The application uses retrieval-augmented generation, asynchronous
+          document processing, semantic vector search and external AI services
+          to provide its functionality.
+        </p>
 
-        <ul className="list-disc space-y-2 pl-5">
-          <li>Providing accurate information when creating your account.</li>
-          <li>Maintaining the confidentiality of your credentials.</li>
+        <p>
+          Google Gemini is used for document and query embeddings, while Groq is
+          used for language model inference and streamed response generation.
+        </p>
+
+        <p>
+          AstraMind is maintained as a personal software project. It is not
+          intended to provide enterprise-grade availability, guaranteed
+          processing capacity or professional advisory services.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "user-accounts",
+    title: "User accounts",
+    body: (
+      <>
+        <p>
+          Certain application features require an authenticated user account.
+        </p>
+
+        <p>Users are responsible for:</p>
+
+        <ul>
+          <li>Providing accurate account information.</li>
+
+          <li>Maintaining the confidentiality of account credentials.</li>
+
+          <li>Preventing unauthorized access to their accounts.</li>
+
           <li>
-            Taking reasonable precautions against unauthorized access to your
-            account.
+            Using the application in accordance with these terms and applicable
+            laws.
           </li>
+
           <li>
-            Using only accounts and documents that you are authorized to access.
+            Informing the project maintainer of suspected unauthorized account
+            activity where appropriate.
           </li>
         </ul>
-      </>
-    ),
-  },
-  {
-    id: "content-ownership",
-    title: "Content ownership and permissions",
-    body: (
-      <>
-        <p>
-          You retain any ownership rights you hold in the documents you upload
-          to AstraMind.
-        </p>
 
         <p>
-          By submitting a document, you confirm that you have the necessary
-          rights and permissions to upload and process its contents.
-        </p>
-
-        <p>
-          You grant AstraMind permission to process your submitted content as
-          necessary to provide the requested functionality, including text
-          extraction, temporary storage, embedding generation, retrieval and
-          AI-assisted responses.
-        </p>
-
-        <p>
-          This permission does not transfer ownership of your documents to
-          AstraMind.
-        </p>
-
-        <p>
-          Do not submit confidential, sensitive or third-party information
-          unless you are authorized to process and share it with the external
-          services involved in providing the application.
+          Access may be restricted or suspended when necessary to protect
+          application security, prevent misuse or maintain service availability.
         </p>
       </>
     ),
   },
   {
-    id: "usage-limits",
-    title: "Usage and resource limits",
+    id: "user-content",
+    title: "User content and ownership",
     body: (
       <>
         <p>
-          AstraMind applies resource limits to manage application availability
-          and processing capacity. The current default limits include:
+          Users retain ownership of the documents and other content they upload,
+          subject to any existing third-party rights.
         </p>
 
-        <ul className="list-disc space-y-2 pl-5">
-          <li>PDF files up to 500 MB per document.</li>
-          <li>Up to 1 GB of document storage per account.</li>
-          <li>Up to 20 documents per account.</li>
-          <li>Limits on active document processing jobs.</li>
+        <p>
+          By uploading documents, you confirm that you have the necessary
+          rights, permissions and authority to submit and process the content.
+        </p>
+
+        <p>
+          You grant AstraMind permission to process your content as reasonably
+          necessary to provide its functionality.
+        </p>
+
+        <p>This processing may include:</p>
+
+        <ul>
+          <li>Temporarily storing uploaded PDF data.</li>
+
+          <li>Reconstructing and extracting document text.</li>
+
+          <li>Dividing extracted text into searchable passages.</li>
+
+          <li>Generating vector embeddings through Google Gemini.</li>
+
+          <li>Storing extracted passages and associated embeddings.</li>
+
           <li>
-            Request rate limits for upload, chat and document management
+            Retrieving relevant information from your authorized document
+            library.
+          </li>
+
+          <li>
+            Sending relevant document passages, questions and conversation
+            context to Groq for response generation.
+          </li>
+
+          <li>
+            Performing processing recovery, maintenance and document deletion
             operations.
           </li>
         </ul>
 
         <p>
-          Uploading a document within the permitted size limit does not
-          guarantee successful processing. Document complexity, available
-          resources and external service availability may affect the outcome.
+          This permission is limited to operating, maintaining and protecting
+          the application and does not transfer ownership of your uploaded
+          documents to AstraMind.
         </p>
 
         <p>
-          These limits may be adjusted to maintain application stability and
-          manage resource usage.
+          Users should not upload confidential, sensitive or regulated
+          information unless they have the appropriate authorization and have
+          evaluated the associated external processing risks.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "document-and-usage-limits",
+    title: "Document and usage limits",
+    body: (
+      <>
+        <p>
+          AstraMind applies resource limits to manage processing capacity,
+          storage consumption and service availability.
+        </p>
+
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full min-w-[460px] text-left text-sm">
+            <thead className="border-b bg-card">
+              <tr>
+                <th
+                  scope="col"
+                  className="px-4 py-3 font-medium text-foreground"
+                >
+                  Resource
+                </th>
+
+                <th
+                  scope="col"
+                  className="px-4 py-3 font-medium text-foreground"
+                >
+                  Current limit
+                </th>
+              </tr>
+            </thead>
+
+            <tbody className="divide-y divide-border">
+              <tr>
+                <td className="px-4 py-3">Supported document format</td>
+                <td className="px-4 py-3">PDF</td>
+              </tr>
+
+              <tr>
+                <td className="px-4 py-3">Maximum individual file size</td>
+                <td className="px-4 py-3">500 MB</td>
+              </tr>
+
+              <tr>
+                <td className="px-4 py-3">Storage per account</td>
+                <td className="px-4 py-3">1 GB</td>
+              </tr>
+
+              <tr>
+                <td className="px-4 py-3">Documents per account</td>
+                <td className="px-4 py-3">20 documents</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Additional restrictions may apply to active processing jobs, upload
+          requests, processing retries, chat requests and conversation size.
+        </p>
+
+        <p>
+          AI-powered functionality is also subject to external provider limits,
+          including request quotas, token limits, model availability and
+          processing capacity.
+        </p>
+
+        <p>
+          These restrictions may change and may temporarily affect document
+          processing or response generation.
         </p>
       </>
     ),
@@ -150,93 +246,154 @@ const sections: {
     title: "Acceptable use",
     body: (
       <>
-        <p>You agree not to use AstraMind to:</p>
+        <p>
+          Users must use AstraMind responsibly and in accordance with applicable
+          laws.
+        </p>
 
-        <ul className="list-disc space-y-2 pl-5">
+        <p>You must not use the application to:</p>
+
+        <ul>
           <li>
-            Upload unlawful content or material that infringes the rights of
-            others.
+            Upload content that you do not have permission to access, reproduce
+            or process.
           </li>
-          <li>Submit malicious, corrupted or intentionally harmful files.</li>
+
           <li>
-            Attempt to access another user's account, documents or associated
-            data without authorization.
+            Upload malicious files or content intended to disrupt application
+            functionality.
           </li>
+
           <li>
-            Circumvent authentication, storage quotas, request limits or other
-            application controls.
+            Attempt to access another user's account, documents or private
+            information.
           </li>
+
           <li>
-            Generate excessive automated requests or intentionally overload
-            processing resources.
+            Bypass authentication, ownership checks, storage quotas or request
+            limits.
           </li>
+
           <li>
-            Exploit vulnerabilities or interfere with the normal operation of
-            the application.
+            Attempt to extract credentials, API keys, internal configuration or
+            protected system information.
+          </li>
+
+          <li>
+            Interfere with background processing, database operations or
+            application infrastructure.
+          </li>
+
+          <li>
+            Submit excessive automated requests intended to exhaust available
+            resources.
+          </li>
+
+          <li>
+            Use the application for unlawful activities or activities that
+            violate the rights of others.
           </li>
         </ul>
 
         <p>
-          Access may be restricted when necessary to address misuse, security
-          concerns or excessive resource consumption.
+          Access may be restricted when reasonably necessary to investigate
+          suspected misuse, protect users or maintain application security.
         </p>
       </>
     ),
   },
   {
-    id: "ai-responses",
+    id: "ai-generated-responses",
     title: "AI-generated responses",
     body: (
       <>
         <p>
-          Responses are generated using an AI model with context retrieved from
-          processed documents. Generated answers may contain inaccuracies,
-          omissions or incorrect interpretations.
+          AstraMind generates responses using external language models and
+          information retrieved from uploaded documents.
         </p>
 
         <p>
-          You are responsible for verifying important information against its
-          original source before relying on it.
+          Google Gemini generates embeddings used to identify relevant document
+          passages. Groq processes selected passages, user questions and
+          conversation context to generate responses.
         </p>
 
         <p>
-          AstraMind is not a substitute for qualified professional advice.
-          AI-generated responses should not be treated as authoritative legal,
-          medical or financial guidance.
+          AI-generated responses may contain inaccuracies, incomplete
+          information, incorrect interpretations or unsupported conclusions.
+        </p>
+
+        <p>
+          Retrieval-augmented generation does not guarantee that every response
+          is correct, comprehensive or fully supported by the uploaded
+          documents.
+        </p>
+
+        <p>
+          The application retrieves selected relevant passages rather than
+          analyzing the complete contents of every uploaded document for each
+          question.
+        </p>
+
+        <p>
+          Users are responsible for independently verifying important
+          information against the original documents before relying on generated
+          responses.
+        </p>
+
+        <p>
+          AstraMind is not a substitute for professional legal, medical,
+          financial or other qualified advice.
         </p>
       </>
     ),
   },
   {
-    id: "document-removal",
-    title: "Document removal and account access",
+    id: "third-party-services",
+    title: "Third-party services",
     body: (
       <>
         <p>
-          You can remove documents associated with your account through the
-          document management interface.
+          AstraMind relies on third-party services for AI processing, database
+          storage and application hosting.
+        </p>
+
+        <ul>
+          <li>
+            <strong>Google Gemini:</strong> Document and query embedding
+            generation.
+          </li>
+
+          <li>
+            <strong>Groq:</strong> Language model inference and streamed
+            response generation.
+          </li>
+
+          <li>
+            <strong>Neon PostgreSQL:</strong> Database storage and vector
+            retrieval infrastructure.
+          </li>
+
+          <li>
+            <strong>Vercel:</strong> Web application and API hosting.
+          </li>
+        </ul>
+
+        <p>
+          The availability and operation of these services are subject to their
+          respective terms, privacy policies, usage restrictions and technical
+          limitations.
         </p>
 
         <p>
-          Removed documents are excluded from subsequent retrieval requests.
-          Associated stored data is cleaned up according to the application's
-          retention and maintenance policies.
+          Changes to external services, model availability, provider quotas or
+          infrastructure may affect AstraMind's functionality.
         </p>
 
         <p>
-          AstraMind may restrict access or remove content when reasonably
-          necessary to address security concerns, misuse, legal obligations or
-          application resource constraints.
-        </p>
-
-        <p>
-          Further information about data retention is available in the{" "}
-          <Link
-            target="_blank"
-            rel="noopener noreferrer"
-            href="/privacy"
-            className="font-medium text-primary underline underline-offset-4 transition-colors hover:text-primary-hover"
-          >
+          For additional information about how information is processed by these
+          services, please review our{" "}
+          <Link target="_blank" rel="noopener noreferrer" href="/privacy">
             Privacy Policy
           </Link>
           .
@@ -245,69 +402,175 @@ const sections: {
     ),
   },
   {
-    id: "availability",
+    id: "document-removal",
+    title: "Document removal",
+    body: (
+      <>
+        <p>
+          Users can remove uploaded documents through the document management
+          interface.
+        </p>
+
+        <p>
+          Removed documents are initially marked as deleted and excluded from
+          normal document listing and semantic retrieval.
+        </p>
+
+        <p>
+          Associated document data is removed through applicable background
+          maintenance and cleanup processes.
+        </p>
+
+        <p>
+          Permanent cleanup may not occur immediately. Removal depends on
+          retention rules, processing state, worker availability and
+          infrastructure conditions.
+        </p>
+
+        <p>
+          Deleting a document may prevent further retrieval of its contents or
+          recovery of its associated processing data.
+        </p>
+
+        <p>
+          Users should maintain independent copies of documents they consider
+          important.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "service-availability",
     title: "Service availability",
     body: (
       <>
         <p>
-          AstraMind depends on database infrastructure, background processing
-          services and external AI services.
+          AstraMind is provided on an availability basis without a guaranteed
+          service-level agreement.
         </p>
 
         <p>
-          Maintenance, processing failures, service interruptions or resource
-          restrictions may temporarily affect application functionality.
-          Continuous availability and successful processing are not guaranteed.
+          Document processing requires an active background processing worker.
+          Uploaded documents may remain queued when processing workers are
+          unavailable.
         </p>
 
         <p>
-          You should retain independent copies of important documents rather
-          than relying on AstraMind as your primary file storage or backup
-          service.
+          Processing duration depends on document size, extracted text volume,
+          embedding provider limits and available processing resources.
+        </p>
+
+        <p>
+          Scanned or image-only PDF documents may not be supported when they do
+          not contain extractable text. AstraMind does not currently provide
+          optical character recognition.
+        </p>
+
+        <p>
+          Response generation may be delayed or interrupted by external provider
+          outages, request limits, token limits, model availability or
+          infrastructure restrictions.
+        </p>
+
+        <p>
+          Application features may be modified, temporarily restricted or
+          discontinued as the project evolves.
+        </p>
+
+        <p>
+          AstraMind should not be used as the sole storage location or backup
+          for important documents.
         </p>
       </>
     ),
   },
   {
-    id: "warranty",
+    id: "disclaimer",
     title: "Disclaimer of warranties",
     body: (
-      <p>
-        To the extent permitted by applicable law, AstraMind is provided as is
-        and as available, without express or implied warranties regarding
-        accuracy, reliability, availability or fitness for a particular purpose.
-      </p>
+      <>
+        <p>
+          To the extent permitted by applicable law, AstraMind is provided on an
+          "as is" and "as available" basis.
+        </p>
+
+        <p>
+          No guarantee is provided regarding uninterrupted availability,
+          processing completion, retrieval accuracy, response correctness or
+          suitability for a particular purpose.
+        </p>
+
+        <p>
+          Although technical measures are implemented to protect information and
+          maintain application reliability, absolute security and error-free
+          operation cannot be guaranteed.
+        </p>
+
+        <p>
+          Nothing in these terms excludes warranties or protections that cannot
+          lawfully be excluded.
+        </p>
+      </>
     ),
   },
   {
-    id: "liability",
+    id: "limitation-of-liability",
     title: "Limitation of liability",
     body: (
       <>
         <p>
-          To the extent permitted by applicable law, the author of AstraMind is
-          not liable for losses or damages arising from the use of the
-          application, including data loss, service interruptions or decisions
-          based on AI-generated responses.
+          To the extent permitted by applicable law, the AstraMind project
+          maintainer is not liable for indirect, incidental or consequential
+          losses arising from use of the application.
         </p>
 
+        <p>Such losses may include those associated with:</p>
+
+        <ul>
+          <li>Incorrect or incomplete AI-generated responses.</li>
+
+          <li>Document processing failures or interruptions.</li>
+
+          <li>Loss of uploaded or processed document data.</li>
+
+          <li>External provider outages or service restrictions.</li>
+
+          <li>
+            Unauthorized account access resulting from compromised user
+            credentials.
+          </li>
+
+          <li>Decisions made in reliance on generated responses.</li>
+        </ul>
+
         <p>
-          Nothing in these terms is intended to exclude liability or restrict
-          rights that cannot lawfully be excluded or restricted.
+          Nothing in these terms limits or excludes liability where such
+          limitation or exclusion is prohibited by applicable law.
         </p>
       </>
     ),
   },
   {
-    id: "changes",
+    id: "changes-to-terms",
     title: "Changes to these terms",
     body: (
-      <p>
-        These terms may be revised as the application develops. The revision
-        date displayed on this page indicates when the terms were last updated.
-        Continued use following an applicable update constitutes acceptance of
-        the revised terms, subject to applicable law.
-      </p>
+      <>
+        <p>
+          These Terms of Use may be updated as AstraMind's functionality,
+          infrastructure, AI providers or operational practices change.
+        </p>
+
+        <p>
+          The latest version will be available on this page with its
+          corresponding update date.
+        </p>
+
+        <p>
+          Users should review updated terms when changes are published.
+          Continued use of the application is subject to the updated terms to
+          the extent permitted by applicable law.
+        </p>
+      </>
     ),
   },
   {
@@ -316,23 +579,27 @@ const sections: {
     body: (
       <>
         <p>
-          For general questions about these terms or application functionality,
-          you can contact the project through its GitHub repository.
+          For questions about these Terms of Use, application functionality or
+          responsible disclosure of technical issues, contact the AstraMind
+          project maintainer through the project's GitHub repository.
         </p>
 
-        <a
-          href="https://github.com/sanju1098/astramind-rag/issues"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 font-medium text-primary transition-colors hover:text-primary-hover"
-        >
-          Open a GitHub issue
-          <ArrowUpRight aria-hidden="true" className="size-4" />
-        </a>
+        <p>
+          <a
+            href="https://github.com/sanju1098/astramind-rag-chatbot"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            AstraMind on GitHub
+            <ArrowUpRight className="size-3.5" aria-hidden="true" />
+          </a>
+        </p>
 
         <p>
-          GitHub issues are public. Do not include passwords, credentials,
-          private documents or other sensitive information.
+          Do not disclose passwords, API keys, private documents, account
+          information or sensitive security details through public GitHub
+          issues. Request an appropriate private communication channel when
+          necessary.
         </p>
       </>
     ),
@@ -341,65 +608,63 @@ const sections: {
 
 export default function TermsPage() {
   return (
-    <main className="flex flex-1 flex-col">
+    <main>
       <section className="border-b border-border">
-        <div className="container mx-auto px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
-          <div className="mx-auto max-w-6xl">
-            <div className="mb-6 flex items-center gap-2">
-              <Scale
-                aria-hidden="true"
-                className="size-4 text-primary"
-                strokeWidth={1.5}
-              />
-              <span className="text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground">
-                Legal
-              </span>
+        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+          <div className="max-w-3xl">
+            <div className="mb-6 inline-flex items-center gap-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">
+              <Scale className="size-4 text-primary" aria-hidden="true" />
+              Legal
             </div>
 
-            <h1 className="font-display text-5xl font-normal leading-tight tracking-tight sm:text-6xl">
+            <h1 className="font-display text-5xl font-normal tracking-tight sm:text-6xl">
               Terms of Use
+              <span className="text-primary">.</span>
             </h1>
+
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-              The conditions and responsibilities associated with accessing and
-              using AstraMind.
+              Understand the conditions, responsibilities and limitations
+              associated with accessing and using AstraMind.
             </p>
-            <p className="mt-6 font-mono text-xs text-muted-foreground">
+
+            <div className="mt-6 font-mono text-xs text-muted-foreground">
               Last updated: <time dateTime="2026-12-02">{lastUpdated}</time>
-            </p>
+            </div>
           </div>
         </div>
       </section>
 
-      <div className="container mx-auto px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-        <div className="mx-auto grid max-w-6xl items-start gap-10 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-16">
-          <aside className="lg:sticky lg:top-24">
-            <nav
-              aria-label="Terms of Use contents"
-              className="rounded-lg border border-border bg-card p-5 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto"
-            >
-              <p className="mb-4 text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground">
-                On this page
-              </p>
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-16 lg:px-8 lg:py-14">
+        <aside className="self-start lg:sticky lg:top-24">
+          <nav
+            aria-label="Terms of Use sections"
+            className="rounded-lg border border-border bg-card p-4"
+          >
+            <h2 className="mb-4 font-sans text-xs font-medium uppercase tracking-widest text-muted-foreground">
+              On this page
+            </h2>
 
-              <ol className="space-y-1">
-                {sections.map((section, index) => (
-                  <li key={section.id}>
-                    <a
-                      href={`#${section.id}`}
-                      className="flex items-start gap-3 rounded-md px-2 py-2 text-sm leading-relaxed text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                    >
-                      <span className="shrink-0 font-mono text-xs leading-5">
-                        {String(index + 1).padStart(2, "0")}
-                      </span>
-                      <span>{section.title}</span>
-                    </a>
-                  </li>
-                ))}
-              </ol>
-            </nav>
-          </aside>
+            <ol className="space-y-1">
+              {sections.map((section, index) => (
+                <li key={section.id}>
+                  <a
+                    href={`#${section.id}`}
+                    className="flex items-start gap-3 rounded-md px-2 py-2 text-sm leading-snug text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  >
+                    <span className="shrink-0 font-mono text-xs leading-5 text-primary">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
 
-          <div className="min-w-0 divide-y divide-border">
+                    <span>{section.title}</span>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        </aside>
+
+        <article className="min-w-0">
+          <div className="divide-y divide-border">
             {sections.map((section, index) => (
               <section
                 key={section.id}
@@ -408,10 +673,7 @@ export default function TermsPage() {
                 className="scroll-mt-24 py-8 first:pt-0"
               >
                 <div className="mb-5 flex items-baseline gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="shrink-0 font-mono text-sm text-primary"
-                  >
+                  <span className="shrink-0 font-mono text-xs text-primary">
                     {String(index + 1).padStart(2, "0")}
                   </span>
 
@@ -423,29 +685,35 @@ export default function TermsPage() {
                   </h2>
                 </div>
 
-                <div className="space-y-4 text-sm leading-relaxed text-muted-foreground sm:text-base sm:leading-7">
+                <div className="space-y-4 text-sm leading-relaxed text-muted-foreground sm:text-base [&_a]:inline-flex [&_a]:items-center [&_a]:gap-1 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4 [&_a:hover]:text-primary-hover [&_li]:pl-1 [&_strong]:font-medium [&_strong]:text-foreground [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
                   {section.body}
                 </div>
               </section>
             ))}
-
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-8">
-              <p className="text-sm text-muted-foreground">
-                Related legal information
-              </p>
-
-              <Link
-                target="_blank"
-                rel="noopener noreferrer"
-                href="/privacy"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:text-primary-hover"
-              >
-                Privacy Policy
-                <ArrowUpRight aria-hidden="true" className="size-4" />
-              </Link>
-            </div>
           </div>
-        </div>
+
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-card p-5 sm:p-6">
+            <div className="space-y-1">
+              <h2 className="font-sans text-sm font-medium tracking-normal">
+                Privacy Policy
+              </h2>
+
+              <p className="text-sm text-muted-foreground">
+                Learn how AstraMind processes your information.
+              </p>
+            </div>
+
+            <Link
+              target="_blank"
+              rel="noopener noreferrer"
+              href="/privacy"
+              className="inline-flex items-center gap-2 text-sm font-medium text-primary transition-colors hover:text-primary-hover"
+            >
+              Read privacy policy
+              <ArrowUpRight className="size-4" aria-hidden="true" />
+            </Link>
+          </div>
+        </article>
       </div>
     </main>
   );

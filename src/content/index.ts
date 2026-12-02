@@ -91,8 +91,8 @@ export const features: ContentItem[] = [
   },
   {
     icon: MessageSquare,
-    title: "Natural conversations",
-    text: "Ask questions in your own words, follow answers as they appear and continue exploring at your own pace.",
+    title: "Real-time conversations",
+    text: "Ask questions in your own words, receive streamed responses and explore your documents through interactive follow-up conversations.",
   },
 ];
 
@@ -133,7 +133,7 @@ export const stats: {
     icon: Boxes,
   },
   {
-    end: 5,
+    end: 10,
     suffix: "",
     label: "Default retrieval limit",
     icon: Target,
@@ -179,19 +179,23 @@ export const quickStartContent = [
 export const infrastructure = [
   {
     name: "Next.js",
-    description: "Application framework",
+    description: "Full-stack application framework",
   },
   {
     name: "Google Gemini",
-    description: "Generation and embeddings",
+    description: "Document and query embeddings",
   },
   {
-    name: "Neon",
-    description: "PostgreSQL and pgvector",
+    name: "Groq",
+    description: "Low-latency AI response generation",
   },
   {
-    name: "Node.js",
-    description: "Background workers",
+    name: "Neon PostgreSQL",
+    description: "Persistent storage and vector retrieval",
+  },
+  {
+    name: "Docker",
+    description: "Containerized background processing",
   },
   {
     name: "Vercel",

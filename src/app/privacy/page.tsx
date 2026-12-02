@@ -4,38 +4,12 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy",
+  title: "Privacy Policy | AstraMind",
   description:
-    "Learn how AstraMind collects, processes, stores and manages account information and document data.",
+    "Learn how AstraMind collects, processes, stores and protects your information.",
 };
 
 const lastUpdated = "2 December 2026";
-
-const retentionPeriods = [
-  {
-    category: "Abandoned uploads",
-    period: "24 hours",
-    description: "Incomplete upload data becomes eligible for cleanup.",
-  },
-  {
-    category: "Failed processing data",
-    period: "7 days",
-    description:
-      "Retained upload parts and document processing data become eligible for removal.",
-  },
-  {
-    category: "Deleted documents",
-    period: "30 days",
-    description:
-      "Soft-deleted records and associated document data become eligible for permanent removal.",
-  },
-  {
-    category: "Temporary worker files",
-    period: "48 hours",
-    description:
-      "Inactive temporary processing directories become eligible for cleanup.",
-  },
-];
 
 const sections: {
   id: string;
@@ -48,507 +22,556 @@ const sections: {
     body: (
       <>
         <p>
-          This Privacy Policy describes how AstraMind handles information
-          associated with your account, uploaded documents and interactions with
-          the application.
+          AstraMind is a personal document question-answering application that
+          enables users to upload PDF documents, retrieve relevant information
+          and interact with AI-generated responses.
         </p>
 
         <p>
-          AstraMind processes information to provide document preparation,
-          account management, semantic retrieval and AI-assisted question
-          answering.
+          This Privacy Policy explains how information is collected, processed,
+          stored and shared when you use AstraMind.
         </p>
       </>
     ),
   },
   {
-    id: "information-collected",
+    id: "information-we-collect",
     title: "Information we collect",
     body: (
       <>
-        <h3 className="font-sans text-base font-medium tracking-normal text-foreground">
-          Account information
-        </h3>
-
         <p>
-          When you create an account, the application stores information
-          necessary to manage your identity and authentication.
+          Depending on how you use AstraMind, the application may collect and
+          process the following information:
         </p>
 
-        <ul className="list-disc space-y-2 pl-5">
+        <h3>Account information</h3>
+
+        <ul>
           <li>Name and email address.</li>
-          <li>Password hashes used for authentication.</li>
-          <li>Account identifiers and creation timestamps.</li>
+          <li>Securely hashed passwords.</li>
+          <li>Account identifiers and authentication records.</li>
           <li>Session information and expiration timestamps.</li>
-          <li>
-            Session-related technical information, such as IP addresses and
-            browser user agents, where recorded.
-          </li>
+          <li>IP addresses and user-agent information, where recorded.</li>
         </ul>
 
-        <h3 className="pt-3 font-sans text-base font-medium tracking-normal text-foreground">
-          Document information
-        </h3>
+        <h3>Document information</h3>
 
-        <p>
-          Uploading a document creates records associated with your account,
-          which may include:
-        </p>
-
-        <ul className="list-disc space-y-2 pl-5">
-          <li>File name, file type, file size and upload timestamps.</li>
-          <li>Temporary binary parts of the uploaded PDF.</li>
-          <li>Extracted text and document passages.</li>
-          <li>Numerical embeddings generated from document passages.</li>
-          <li>
-            Processing status, progress, retry attempts and processing
-            timestamps.
-          </li>
-          <li>Processing error information and internal job identifiers.</li>
+        <ul>
+          <li>Uploaded PDF documents and file metadata.</li>
+          <li>File names, sizes and content types.</li>
+          <li>Temporarily stored binary upload parts.</li>
+          <li>Extracted document text and text passages.</li>
+          <li>Generated vector embeddings.</li>
+          <li>Document processing status and progress.</li>
+          <li>Processing timestamps, retry attempts and error information.</li>
         </ul>
 
-        <h3 className="pt-3 font-sans text-base font-medium tracking-normal text-foreground">
-          Usage and technical information
-        </h3>
+        <h3>Application information</h3>
 
-        <p>
-          The application maintains operational records required for request
-          rate limiting, storage allocation, background job execution and
-          service maintenance.
-        </p>
-
-        <p>
-          Application and infrastructure logs may also contain technical
-          information necessary for diagnosing errors and maintaining
-          availability.
-        </p>
+        <ul>
+          <li>User questions and active conversation context.</li>
+          <li>Request counts and rate-limit records.</li>
+          <li>Background processing and job identifiers.</li>
+          <li>Operational and diagnostic information.</li>
+        </ul>
       </>
     ),
   },
   {
-    id: "information-use",
+    id: "how-information-is-used",
     title: "How information is used",
     body: (
       <>
         <p>
-          Information collected through AstraMind is used to support application
-          functionality, including:
+          Information is processed to provide, maintain and protect the
+          functionality of AstraMind.
         </p>
 
-        <ul className="list-disc space-y-2 pl-5">
-          <li>Authenticating users and maintaining sessions.</li>
-          <li>Associating documents with their respective accounts.</li>
-          <li>
-            Processing uploaded PDFs and preparing searchable document passages.
-          </li>
-          <li>
-            Generating embeddings and retrieving relevant document content.
-          </li>
-          <li>Producing AI-assisted responses to questions.</li>
-          <li>
-            Monitoring processing progress and recovering interrupted jobs.
-          </li>
-          <li>Enforcing storage quotas and request limits.</li>
-          <li>Removing expired or unnecessary processing data.</li>
+        <ul>
+          <li>Create and manage user accounts.</li>
+          <li>Authenticate users and maintain secure sessions.</li>
+          <li>Upload, store and process PDF documents.</li>
+          <li>Extract document text and generate searchable passages.</li>
+          <li>Generate document and query embeddings.</li>
+          <li>Retrieve relevant information using semantic similarity.</li>
+          <li>Generate context-aware AI responses through Groq.</li>
+          <li>Stream responses and maintain active conversation context.</li>
+          <li>Monitor document processing and recover interrupted jobs.</li>
+          <li>Enforce storage quotas and request limits.</li>
+          <li>Identify technical issues and prevent misuse.</li>
+          <li>Remove expired or deleted document data.</li>
         </ul>
       </>
     ),
   },
   {
     id: "document-processing",
-    title: "Document processing and storage",
+    title: "Document processing",
     body: (
       <>
         <p>
-          Uploaded PDFs are transferred in smaller parts and temporarily stored
-          in the application's PostgreSQL database.
+          Uploaded PDF documents are divided into smaller binary parts and
+          temporarily stored in PostgreSQL. This allows larger documents to be
+          uploaded without requiring a single large request.
         </p>
 
         <p>
-          During processing, a background worker reconstructs the PDF in a
-          temporary local directory, extracts its text and divides the extracted
-          content into searchable passages.
+          An active background processing worker reconstructs uploaded documents
+          in temporary storage, extracts their text and divides the extracted
+          content into overlapping passages.
         </p>
 
         <p>
-          These passages are converted into vector embeddings using an external
-          AI service. Extracted text, embeddings and document metadata are
-          retained to support subsequent retrieval requests.
+          These passages are sent to Google Gemini for embedding generation. The
+          resulting vector embeddings and associated text are stored in
+          PostgreSQL to support semantic retrieval.
         </p>
 
         <p>
-          After successful processing, temporary upload parts are removed.
-          Temporary local files are also cleaned up during normal processing and
-          maintenance operations.
+          Temporary upload parts are eligible for removal after successful
+          processing. Extracted text and vector embeddings remain associated
+          with the document until it is removed and the applicable cleanup
+          process is completed.
         </p>
 
         <p>
-          Interrupted or failed processing jobs may retain temporary upload data
-          and processing checkpoints to support recovery and retries.
-        </p>
-
-        <p>
-          AstraMind is not intended to provide permanent storage or backup of
-          original PDF files.
+          Failed or interrupted processing jobs may retain temporary upload data
+          and processing checkpoints to support recovery and retry operations.
         </p>
       </>
     ),
   },
   {
-    id: "chat-information",
-    title: "Questions and chat information",
+    id: "chat-and-ai-processing",
+    title: "Chat and AI processing",
     body: (
       <>
         <p>
-          When you submit a question, the application processes the question to
-          identify relevant passages from eligible documents associated with
-          your account.
+          When you submit a question, AstraMind uses Google Gemini to generate a
+          vector embedding of your query.
         </p>
 
         <p>
-          Your question, relevant conversation context and retrieved document
-          passages may be sent to Google Gemini to generate a response.
+          Relevant document passages are retrieved from your authorized document
+          library using semantic similarity search.
         </p>
 
         <p>
-          The current application does not persist chat conversations in its
-          database. Conversation messages may be held temporarily in the
-          application interface and transmitted as part of subsequent chat
-          requests.
+          Your question, selected recent conversation messages and retrieved
+          document passages are provided to Groq for language model inference
+          and streamed response generation.
         </p>
 
         <p>
-          External AI services and infrastructure providers may handle request
-          information according to their own applicable terms and retention
-          policies.
+          The entire uploaded PDF is not normally submitted to Groq. Instead,
+          the application provides selected document passages based on retrieval
+          relevance and available context limits.
+        </p>
+
+        <p>
+          AstraMind does not currently maintain a persistent conversation
+          history in its application database. Conversation messages are
+          maintained in the active chat interface and may be lost when the page
+          is refreshed or a new conversation is started.
+        </p>
+
+        <p>
+          External AI providers may process or retain submitted information
+          according to their applicable terms, privacy policies and service
+          configurations.
         </p>
       </>
     ),
   },
   {
-    id: "external-services",
-    title: "External service providers",
+    id: "third-party-services",
+    title: "Third-party services",
     body: (
       <>
         <p>
-          AstraMind relies on external services to provide AI functionality and
-          database infrastructure.
+          AstraMind relies on external services to provide AI processing,
+          database storage and application hosting.
         </p>
 
-        <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-          <div className="space-y-3 p-5">
-            <h3 className="font-sans text-base font-medium tracking-normal text-foreground">
-              Google Gemini
-            </h3>
+        <h3>Google Gemini</h3>
 
-            <p>
-              Google processes document passages and questions for embedding
-              generation. Retrieved content and conversation context may also be
-              transmitted to Gemini for answer generation.
-            </p>
+        <p>
+          Google Gemini is used to generate vector embeddings from extracted
+          document passages and user search queries.
+        </p>
 
-            <p>
-              Google's handling of submitted information depends on the
-              applicable Gemini API terms, service configuration and account
-              plan.
-            </p>
+        <p>
+          Information submitted to Google Gemini is subject to Google's
+          applicable API terms and data processing policies.
+        </p>
 
-            <a
-              href="https://ai.google.dev/gemini-api/terms"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:text-primary-hover"
-            >
-              Gemini API Terms
-              <ArrowUpRight aria-hidden="true" className="size-3.5" />
-            </a>
-          </div>
+        <p>
+          <a
+            href="https://ai.google.dev/gemini-api/terms"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Gemini API Terms
+            <ArrowUpRight className="size-3.5" aria-hidden="true" />
+          </a>
+        </p>
 
-          <div className="space-y-3 p-5">
-            <h3 className="font-sans text-base font-medium tracking-normal text-foreground">
-              Neon PostgreSQL
-            </h3>
+        <h3>Groq</h3>
 
-            <p>
-              Neon provides the database infrastructure used to store account
-              information, authentication records, document metadata, temporary
-              upload parts, extracted passages, embeddings and processing state.
-            </p>
+        <p>
+          Groq is used for language model inference and AI-generated response
+          streaming.
+        </p>
 
-            <a
-              href="https://neon.com/privacy-policy"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:text-primary-hover"
-            >
-              Neon Privacy Policy
-              <ArrowUpRight aria-hidden="true" className="size-3.5" />
-            </a>
-          </div>
+        <p>
+          Groq receives user questions, selected conversation messages and
+          relevant document passages required to generate responses.
+        </p>
 
-          <div className="space-y-3 p-5">
-            <h3 className="font-sans text-base font-medium tracking-normal text-foreground">
-              Application infrastructure
-            </h3>
+        <p>
+          Information submitted to Groq is subject to its applicable terms,
+          privacy policies and service configurations.
+        </p>
 
-            <p>
-              The infrastructure running the web application and background
-              processing services may process technical request information,
-              operational logs and temporary processing data as necessary to
-              provide application functionality.
-            </p>
-          </div>
+        <p>
+          <a
+            href="https://groq.com/privacy-policy/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Groq Privacy Policy
+            <ArrowUpRight className="size-3.5" aria-hidden="true" />
+          </a>
+        </p>
+
+        <h3>Neon PostgreSQL</h3>
+
+        <p>
+          Neon provides the PostgreSQL database infrastructure used to store
+          account information, authentication records, document metadata,
+          temporary upload parts, extracted text, vector embeddings and
+          application processing records.
+        </p>
+
+        <p>
+          <a
+            href="https://neon.com/privacy-policy"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Neon Privacy Policy
+            <ArrowUpRight className="size-3.5" aria-hidden="true" />
+          </a>
+        </p>
+
+        <h3>Vercel</h3>
+
+        <p>
+          Vercel provides web application and API hosting. Requests passing
+          through the hosting infrastructure may generate operational,
+          diagnostic and infrastructure-related records.
+        </p>
+
+        <p>
+          <a
+            href="https://vercel.com/legal/privacy-policy"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Vercel Privacy Policy
+            <ArrowUpRight className="size-3.5" aria-hidden="true" />
+          </a>
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "authentication-and-sessions",
+    title: "Authentication and sessions",
+    body: (
+      <>
+        <p>
+          AstraMind uses Better Auth to manage account authentication and
+          session-based access.
+        </p>
+
+        <p>
+          Authentication records are maintained within the application database.
+          Passwords are stored using password hashing rather than as plain text.
+        </p>
+
+        <p>
+          Session information is used to identify authenticated users, maintain
+          account access and restrict document operations to authorized
+          accounts.
+        </p>
+
+        <p>
+          Users are responsible for maintaining the confidentiality of their
+          account credentials.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "document-access",
+    title: "Document access and isolation",
+    body: (
+      <>
+        <p>
+          Uploaded documents are associated with the account that uploaded them.
+        </p>
+
+        <p>
+          AstraMind applies authentication and ownership checks to document
+          listing, upload operations, deletion, processing retries and semantic
+          retrieval.
+        </p>
+
+        <p>
+          Document retrieval is restricted to eligible documents associated with
+          the authenticated user. Deleted or incomplete documents are excluded
+          from normal chat retrieval.
+        </p>
+
+        <p>
+          Authorized infrastructure operators may have technical access to
+          stored information when required for application maintenance,
+          troubleshooting or security operations.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "data-retention",
+    title: "Data retention",
+    body: (
+      <>
+        <p>
+          Information is retained for as long as necessary to provide
+          application functionality, maintain account access, support document
+          retrieval and perform operational maintenance.
+        </p>
+
+        <p>
+          AstraMind uses background maintenance processes to manage temporary
+          and expired document data.
+        </p>
+
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full min-w-[460px] text-left text-sm">
+            <thead className="border-b bg-card">
+              <tr>
+                <th
+                  scope="col"
+                  className="px-4 py-3 font-medium text-foreground"
+                >
+                  Data category
+                </th>
+
+                <th
+                  scope="col"
+                  className="px-4 py-3 font-medium text-foreground"
+                >
+                  Cleanup eligibility
+                </th>
+              </tr>
+            </thead>
+
+            <tbody className="divide-y divide-border">
+              <tr>
+                <td className="px-4 py-3">Abandoned uploads</td>
+                <td className="px-4 py-3">After 24 hours</td>
+              </tr>
+
+              <tr>
+                <td className="px-4 py-3">Failed processing data</td>
+                <td className="px-4 py-3">After 7 days</td>
+              </tr>
+
+              <tr>
+                <td className="px-4 py-3">Soft-deleted documents</td>
+                <td className="px-4 py-3">After 30 days</td>
+              </tr>
+
+              <tr>
+                <td className="px-4 py-3">Eligible temporary worker files</td>
+                <td className="px-4 py-3">After 48 hours</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
 
         <p>
-          Better Auth is used within the application for authentication and
-          session management. Authentication records are stored in the
-          application's database.
+          These periods represent cleanup eligibility rather than guaranteed
+          deletion deadlines. Actual removal depends on maintenance worker
+          availability, processing state and infrastructure conditions.
+        </p>
+
+        <p>
+          External providers may apply separate retention periods to information
+          processed through their services.
         </p>
       </>
     ),
   },
   {
-    id: "account-isolation",
-    title: "Account isolation and document access",
-    body: (
-      <>
-        <p>
-          Document records are associated with individual user accounts. The
-          application applies ownership checks to document management and
-          retrieval operations.
-        </p>
-
-        <p>
-          Documents are not intentionally shared with other application users.
-          Retrieval requests are restricted to eligible, successfully processed
-          documents associated with the authenticated account.
-        </p>
-
-        <p>
-          Account isolation does not mean that document content is processed
-          exclusively on your device. Information is handled by application
-          infrastructure and external services as described in this policy.
-        </p>
-      </>
-    ),
-  },
-  {
-    id: "retention",
-    title: "Data retention and automated cleanup",
-    body: (
-      <>
-        <p>
-          Account information and active document data are retained as needed to
-          provide application functionality.
-        </p>
-
-        <p>
-          The application includes maintenance processes that identify expired
-          upload records, unnecessary processing data and inactive temporary
-          files.
-        </p>
-
-        <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-          {retentionPeriods.map((item) => (
-            <div key={item.category} className="space-y-2 p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-sans text-sm font-medium tracking-normal text-foreground sm:text-base">
-                  {item.category}
-                </h3>
-
-                <span className="font-mono text-xs text-primary sm:text-sm">
-                  {item.period}
-                </span>
-              </div>
-
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                {item.description}
-              </p>
-            </div>
-          ))}
-        </div>
-
-        <p>
-          These periods represent the current configured cleanup eligibility
-          thresholds. They do not guarantee removal at an exact time.
-        </p>
-
-        <p>
-          Actual removal depends on subsequent maintenance execution and service
-          availability.
-        </p>
-
-        <p>
-          Expired authentication sessions, verification records and rate-limit
-          records are also eligible for periodic cleanup.
-        </p>
-      </>
-    ),
-  },
-  {
-    id: "deletion",
+    id: "document-deletion",
     title: "Document deletion",
     body: (
       <>
         <p>
-          You can remove documents associated with your account through the
-          Upload page.
+          Users can remove uploaded documents through the document management
+          interface.
         </p>
 
         <p>
-          Document removal initially marks the record as deleted and excludes it
-          from subsequent retrieval operations.
+          Document removal initially marks the document as deleted and excludes
+          it from normal document listing and chat retrieval.
         </p>
 
         <p>
-          Associated records, extracted passages and embeddings are permanently
-          removed through maintenance processes according to the configured
-          retention period.
+          Associated upload parts, extracted text and vector embeddings are
+          removed through the applicable deletion and maintenance processes.
         </p>
 
         <p>
-          Database backups and recovery mechanisms may retain copies of
-          information beyond its removal from the active application database,
-          subject to the database provider's configuration and retention
-          policies.
+          Certain metadata or operational records may remain where necessary for
+          processing consistency, maintenance or security purposes.
         </p>
 
         <p>
           Removing a document from AstraMind does not necessarily remove
-          information previously processed or retained by external AI services.
+          information previously processed by external AI providers. Such
+          information is subject to the respective provider's policies.
         </p>
       </>
     ),
   },
   {
     id: "cookies",
-    title: "Cookies and authentication sessions",
+    title: "Cookies and browser storage",
     body: (
       <>
         <p>
-          AstraMind uses authentication cookies to maintain signed-in sessions
-          and identify authenticated requests.
+          AstraMind uses authentication-related cookies to maintain user
+          sessions and support secure access to protected application features.
         </p>
 
         <p>
-          Better Auth manages session creation, validation and expiration using
-          authentication records stored in the application database.
+          Disabling essential authentication cookies may prevent users from
+          signing in or accessing their document library.
         </p>
 
         <p>
-          Session cookies are required for protected functionality, including
-          document uploads, document management and chat.
+          Conversation messages and temporary interface state may be maintained
+          in browser memory while the application is being used.
         </p>
 
         <p>
-          Signing out ends the current authenticated session. You can also
-          manage cookies through your browser settings, although disabling
-          required cookies may prevent authenticated functionality from working.
-        </p>
-
-        <p>
-          The current application does not include dedicated advertising
-          trackers or analytics integrations.
+          Hosting and infrastructure providers may collect operational
+          information necessary to deliver their services.
         </p>
       </>
     ),
   },
   {
     id: "security",
-    title: "Data security",
+    title: "Security",
     body: (
       <>
         <p>
-          AstraMind implements application-level measures intended to reduce
-          unauthorized access and misuse.
+          AstraMind implements technical measures intended to protect
+          information and restrict unauthorized access.
         </p>
 
-        <ul className="list-disc space-y-2 pl-5">
-          <li>Password hashing and session-based authentication.</li>
-          <li>
-            Account ownership validation for protected document operations.
-          </li>
-          <li>Request validation and trusted-origin checks.</li>
-          <li>Storage quotas and operation-specific request limits.</li>
-          <li>
-            Restricted retrieval of incomplete or deleted document records.
-          </li>
+        <ul>
+          <li>Session-based authentication.</li>
+          <li>Password hashing.</li>
+          <li>Document ownership validation.</li>
+          <li>Authenticated document retrieval.</li>
+          <li>Request origin and input validation.</li>
+          <li>Request rate limiting and storage quotas.</li>
+          <li>Background job ownership and lease management.</li>
+          <li>Controlled document deletion and cleanup.</li>
         </ul>
 
         <p>
           No application or storage system can guarantee absolute security.
-          These measures do not eliminate all risks associated with processing
-          or storing information online.
-        </p>
-
-        <p>
-          Avoid submitting highly sensitive information unless you have
-          evaluated the associated risks and are authorized to use the relevant
-          processing services.
+          Users should avoid uploading highly sensitive, confidential or
+          regulated information unless they have evaluated the associated
+          processing and storage risks.
         </p>
       </>
     ),
   },
   {
-    id: "data-requests",
+    id: "your-information",
     title: "Managing your information",
     body: (
       <>
         <p>
-          You can manage and remove uploaded documents through the application's
-          document management interface.
+          Users can manage uploaded documents through their document library and
+          remove documents they no longer wish to retain.
         </p>
 
         <p>
-          Requests concerning account information, account deletion or other
-          personal data can be directed to the project maintainer, subject to
-          applicable legal requirements.
+          Requests concerning account information, correction, access or
+          deletion may be directed to the project maintainer.
         </p>
 
         <p>
-          Some information may need to be retained where necessary for security,
-          legal obligations or legitimate operational requirements.
+          Certain requests may require identity verification before information
+          can be disclosed or removed. Applicable legal rights are not limited
+          by this policy.
         </p>
       </>
     ),
   },
   {
-    id: "changes",
+    id: "policy-changes",
     title: "Changes to this policy",
     body: (
-      <p>
-        This policy may be updated when application functionality, data
-        processing practices or infrastructure changes. The revision date
-        displayed at the top of this page identifies the latest published
-        version.
-      </p>
+      <>
+        <p>
+          This Privacy Policy may be updated as application functionality,
+          infrastructure, AI providers or data processing practices change.
+        </p>
+
+        <p>
+          The latest version will be available on this page with its
+          corresponding update date.
+        </p>
+      </>
     ),
   },
   {
     id: "contact",
-    title: "Privacy questions",
+    title: "Contact",
     body: (
       <>
         <p>
-          General questions about the application's privacy practices can be
-          raised through the project's GitHub repository.
+          For questions about this Privacy Policy or the application's data
+          processing practices, contact the AstraMind project maintainer through
+          the project's GitHub repository.
         </p>
 
-        <a
-          href="https://github.com/sanju1098/astramind-rag/issues"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 font-medium text-primary transition-colors hover:text-primary-hover"
-        >
-          Visit the project issue tracker
-          <ArrowUpRight aria-hidden="true" className="size-4" />
-        </a>
+        <p>
+          <a
+            href="https://github.com/sanju1098/astramind-rag-chatbot"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            AstraMind on GitHub
+            <ArrowUpRight className="size-3.5" aria-hidden="true" />
+          </a>
+        </p>
 
         <p>
-          The issue tracker is publicly accessible. For requests involving
-          personal information, ask the maintainer for a private communication
-          channel without including sensitive details in the public issue.
+          GitHub issues are public. Do not include passwords, private documents,
+          account details or other sensitive information in public issue
+          reports. Request an appropriate private communication channel when
+          necessary.
         </p>
       </>
     ),
@@ -557,69 +580,63 @@ const sections: {
 
 export default function PrivacyPage() {
   return (
-    <main className="flex flex-1 flex-col">
+    <main>
       <section className="border-b border-border">
-        <div className="container mx-auto px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
-          <div className="mx-auto max-w-6xl">
-            <div className="mb-6 flex items-center gap-2">
-              <ShieldCheck
-                aria-hidden="true"
-                className="size-4 text-primary"
-                strokeWidth={1.5}
-              />
-
-              <span className="text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground">
-                Legal
-              </span>
+        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+          <div className="max-w-3xl">
+            <div className="mb-6 inline-flex items-center gap-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">
+              <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
+              Legal
             </div>
 
-            <h1 className="font-display text-5xl font-normal leading-tight tracking-tight sm:text-6xl">
+            <h1 className="font-display text-5xl font-normal tracking-tight sm:text-6xl">
               Privacy Policy
+              <span className="text-primary">.</span>
             </h1>
 
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-              Understand how your information is collected, processed, stored
-              and managed when using AstraMind.
+              Understand how AstraMind collects, processes, stores and protects
+              your information when you interact with your documents.
             </p>
 
-            <p className="mt-6 font-mono text-xs text-muted-foreground">
+            <div className="mt-6 font-mono text-xs text-muted-foreground">
               Last updated: <time dateTime="2026-12-02">{lastUpdated}</time>
-            </p>
+            </div>
           </div>
         </div>
       </section>
 
-      <div className="container mx-auto px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-        <div className="mx-auto grid max-w-6xl items-start gap-10 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-16">
-          <aside className="lg:sticky lg:top-24">
-            <nav
-              aria-label="Privacy Policy contents"
-              className="rounded-lg border border-border bg-card p-5 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto"
-            >
-              <p className="mb-4 text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground">
-                On this page
-              </p>
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-16 lg:px-8 lg:py-14">
+        <aside className="self-start lg:sticky lg:top-24">
+          <nav
+            aria-label="Privacy Policy sections"
+            className="rounded-lg border border-border bg-card p-4"
+          >
+            <h2 className="mb-4 font-sans text-xs font-medium uppercase tracking-widest text-muted-foreground">
+              On this page
+            </h2>
 
-              <ol className="space-y-1">
-                {sections.map((section, index) => (
-                  <li key={section.id}>
-                    <a
-                      href={`#${section.id}`}
-                      className="flex items-start gap-3 rounded-md px-2 py-2 text-sm leading-relaxed text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                    >
-                      <span className="shrink-0 font-mono text-xs leading-5">
-                        {String(index + 1).padStart(2, "0")}
-                      </span>
+            <ol className="space-y-1">
+              {sections.map((section, index) => (
+                <li key={section.id}>
+                  <a
+                    href={`#${section.id}`}
+                    className="flex items-start gap-3 rounded-md px-2 py-2 text-sm leading-snug text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  >
+                    <span className="shrink-0 font-mono text-xs leading-5 text-primary">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
 
-                      <span>{section.title}</span>
-                    </a>
-                  </li>
-                ))}
-              </ol>
-            </nav>
-          </aside>
+                    <span>{section.title}</span>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        </aside>
 
-          <div className="min-w-0 divide-y divide-border">
+        <article className="min-w-0">
+          <div className="divide-y divide-border">
             {sections.map((section, index) => (
               <section
                 key={section.id}
@@ -628,10 +645,7 @@ export default function PrivacyPage() {
                 className="scroll-mt-24 py-8 first:pt-0"
               >
                 <div className="mb-5 flex items-baseline gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="shrink-0 font-mono text-sm text-primary"
-                  >
+                  <span className="shrink-0 font-mono text-xs text-primary">
                     {String(index + 1).padStart(2, "0")}
                   </span>
 
@@ -643,27 +657,33 @@ export default function PrivacyPage() {
                   </h2>
                 </div>
 
-                <div className="space-y-4 text-sm leading-relaxed text-muted-foreground sm:text-base sm:leading-7">
+                <div className="space-y-4 text-sm leading-relaxed text-muted-foreground sm:text-base [&_a]:inline-flex [&_a]:items-center [&_a]:gap-1 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4 [&_a:hover]:text-primary-hover [&_h3]:pt-2 [&_h3]:font-sans [&_h3]:text-base [&_h3]:font-medium [&_h3]:tracking-normal [&_h3]:text-foreground [&_li]:pl-1 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
                   {section.body}
                 </div>
               </section>
             ))}
-
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-8">
-              <p className="text-sm text-muted-foreground">
-                Related legal information
-              </p>
-
-              <Link
-                href="/terms"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:text-primary-hover"
-              >
-                Terms of Use
-                <ArrowUpRight aria-hidden="true" className="size-4" />
-              </Link>
-            </div>
           </div>
-        </div>
+
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-card p-5 sm:p-6">
+            <div className="space-y-1">
+              <h2 className="font-sans text-sm font-medium tracking-normal">
+                Terms of Use
+              </h2>
+
+              <p className="text-sm text-muted-foreground">
+                Learn about the conditions of using AstraMind.
+              </p>
+            </div>
+
+            <Link
+              href="/terms"
+              className="inline-flex items-center gap-2 text-sm font-medium text-primary transition-colors hover:text-primary-hover"
+            >
+              Read terms
+              <ArrowUpRight className="size-4" aria-hidden="true" />
+            </Link>
+          </div>
+        </article>
       </div>
     </main>
   );

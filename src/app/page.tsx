@@ -31,9 +31,8 @@ export default function Home() {
             </h1>
 
             <p className="max-w-lg text-base leading-relaxed text-muted-foreground sm:text-lg">
-              Go beyond reading PDFs. Ask meaningful questions, uncover
-              important insights and explore your documents through natural
-              conversations.
+              Go beyond reading PDFs. Explore your documents, uncover meaningful
+              insights and get real-time answers through natural conversations.
             </p>
 
             <div className="flex flex-col gap-3 sm:flex-row">
@@ -60,7 +59,7 @@ export default function Home() {
 
               <span className="flex items-center gap-1.5">
                 <Check aria-hidden="true" className="size-3.5 text-success" />
-                No manual indexing
+                Real-time streamed responses
               </span>
             </div>
           </div>
