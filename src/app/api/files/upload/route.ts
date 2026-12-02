@@ -22,6 +22,8 @@ import {
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
+const MAX_FILE_SIZE_MB = MAX_FILE_SIZE / (1024 * 1024);
+
 const initializeSchema = z.object({
   name: z.string().trim().min(1).max(255),
   type: z.string().max(100),
@@ -36,18 +38,21 @@ const partNumberSchema = z.coerce
   .nonnegative()
   .max(getTotalParts(MAX_FILE_SIZE) - 1);
 
+const completeSchema = z.object({
+  fileId: z.number().int().positive().max(2147483647),
+});
+
 function errorResponse(message: string, status = 400) {
   return NextResponse.json(
-    {
-      success: false,
-      message,
-    },
-    {
-      status,
-      headers: {
-        "Cache-Control": "no-store",
-      },
-    },
+    { success: false, message },
+    { status, headers: { "Cache-Control": "no-store" } },
+  );
+}
+
+function successResponse(data: Record<string, unknown>, status = 200) {
+  return NextResponse.json(
+    { ...data, success: true },
+    { status, headers: { "Cache-Control": "no-store" } },
   );
 }
 
@@ -77,31 +82,35 @@ async function readLimitedBody(
 
   const chunks: Uint8Array[] = [];
   let totalBytes = 0;
+
   try {
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
+
+      if (done) {
+        break;
+      }
+
       totalBytes += value.byteLength;
+
       if (totalBytes > maxBytes) {
         await reader.cancel();
         return null;
       }
+
       chunks.push(value);
     }
-    return Buffer.concat(chunks);
+
+    return Buffer.concat(chunks, totalBytes);
   } finally {
     reader.releaseLock();
   }
 }
 
-/**
- * POST
- *
- * Initialize a new PDF upload.
- */
 export async function POST(request: Request) {
   try {
     const user = await getRequestUser(request);
+
     if (!user) {
       return unauthorizedResponse();
     }
@@ -121,11 +130,13 @@ export async function POST(request: Request) {
     }
 
     const rawBody = await readLimitedBody(request, 16 * 1024);
+
     if (!rawBody) {
       return errorResponse("Invalid or oversized upload request.", 413);
     }
 
     let body: unknown;
+
     try {
       body = JSON.parse(rawBody.toString("utf8"));
     } catch {
@@ -133,13 +144,15 @@ export async function POST(request: Request) {
     }
 
     const parsed = initializeSchema.safeParse(body);
+
     if (!parsed.success) {
       return errorResponse(
-        "Invalid PDF metadata. Maximum file size is 500 MB.",
+        `Invalid PDF metadata. Maximum file size is ${MAX_FILE_SIZE_MB} MB.`,
       );
     }
 
     const { name, type, size } = parsed.data;
+
     const validationError = validatePdfFile({
       name,
       type,
@@ -161,26 +174,22 @@ export async function POST(request: Request) {
       return errorResponse(reservation.message, 409);
     }
 
-    return NextResponse.json({
-      success: true,
+    return successResponse({
       fileId: reservation.fileId,
       totalParts: getTotalParts(size),
       message: "Upload initialized.",
     });
   } catch (error) {
     console.error("[Upload] Initialization failed:", error);
+
     return internalError();
   }
 }
 
-/**
- * PUT
- *
- * Upload an individual binary PDF part.
- */
 export async function PUT(request: Request) {
   try {
     const user = await getRequestUser(request);
+
     if (!user) {
       return unauthorizedResponse();
     }
@@ -200,6 +209,7 @@ export async function PUT(request: Request) {
     }
 
     const url = new URL(request.url);
+
     const rawFileId = url.searchParams.get("fileId");
     const rawPartNumber = url.searchParams.get("partNumber");
 
@@ -213,6 +223,7 @@ export async function PUT(request: Request) {
     }
 
     const parsedFileId = fileIdSchema.safeParse(rawFileId);
+
     const parsedPartNumber = partNumberSchema.safeParse(rawPartNumber);
 
     if (!parsedFileId.success || !parsedPartNumber.success) {
@@ -264,7 +275,6 @@ export async function PUT(request: Request) {
       return errorResponse("Invalid upload part size.");
     }
 
-    // Validate the PDF signature in the first part.
     if (
       partNumber === 0 &&
       buffer.subarray(0, 5).toString("ascii") !== "%PDF-"
@@ -274,24 +284,15 @@ export async function PUT(request: Request) {
 
     const hexData = `\\x${buffer.toString("hex")}`;
 
-    /**
-     * Lock the parent file before inserting a part.
-     *
-     * This prevents maintenance cleanup or deletion
-     * from racing with an active upload.
-     */
     const result = await db.execute(sql`
       WITH active_upload AS MATERIALIZED (
         SELECT id
-
         FROM files
-
         WHERE id = ${fileId}
           AND user_id = ${user.id}
           AND status = 'uploading'
           AND deleted_at IS NULL
           AND data_purged_at IS NULL
-
         FOR UPDATE
       ),
 
@@ -308,30 +309,25 @@ export async function PUT(request: Request) {
           ${partNumber},
           ${hexData}::bytea,
           ${buffer.byteLength}
-
         FROM active_upload
 
         ON CONFLICT (
           file_id,
           part_number
         )
-
         DO NOTHING
 
         RETURNING file_id
       )
 
       UPDATE files
-
       SET
         last_upload_activity_at = NOW(),
         updated_at = NOW()
-
       WHERE id IN (
         SELECT id
         FROM active_upload
       )
-
       RETURNING id
     `);
 
@@ -339,27 +335,22 @@ export async function PUT(request: Request) {
       return errorResponse("Upload is no longer active.", 409);
     }
 
-    return NextResponse.json({
-      success: true,
+    return successResponse({
       fileId,
       partNumber,
       message: "Upload part received.",
     });
   } catch (error) {
     console.error("[Upload] Part upload failed:", error);
+
     return internalError();
   }
 }
 
-/**
- * PATCH
- *
- * Validate all uploaded parts and queue the PDF
- * for background processing.
- */
 export async function PATCH(request: Request) {
   try {
     const user = await getRequestUser(request);
+
     if (!user) {
       return unauthorizedResponse();
     }
@@ -379,28 +370,30 @@ export async function PATCH(request: Request) {
     }
 
     const rawBody = await readLimitedBody(request, 4096);
+
     if (!rawBody) {
-      return errorResponse("Invalid upload completion request.");
+      return errorResponse(
+        "Invalid or oversized upload completion request.",
+        413,
+      );
     }
 
     let body: unknown;
+
     try {
       body = JSON.parse(rawBody.toString("utf8"));
     } catch {
       return errorResponse("Invalid JSON request.");
     }
 
-    const parsed = z
-      .object({
-        fileId: z.number().int().positive().max(2147483647),
-      })
-      .safeParse(body);
+    const parsed = completeSchema.safeParse(body);
 
     if (!parsed.success) {
       return errorResponse("Invalid file ID.");
     }
 
     const { fileId } = parsed.data;
+
     const [file] = await db
       .select({
         id: files.id,
@@ -422,14 +415,12 @@ export async function PATCH(request: Request) {
       return errorResponse("Document not found.", 404);
     }
 
-    // Make finalization safe to repeat.
     if (
       file.status === "queued" ||
       file.status === "processing" ||
       file.status === "completed"
     ) {
-      return NextResponse.json({
-        success: true,
+      return successResponse({
         fileId,
         status: file.status,
         message: "PDF upload has already been finalized.",
@@ -441,6 +432,8 @@ export async function PATCH(request: Request) {
     }
 
     const expectedParts = getTotalParts(file.size);
+    const now = new Date();
+
     const [queuedFile] = await db
       .update(files)
       .set({
@@ -448,8 +441,8 @@ export async function PATCH(request: Request) {
         progress: 0,
         processedChunks: 0,
         errorMessage: null,
-        lastUploadActivityAt: new Date(),
-        updatedAt: new Date(),
+        lastUploadActivityAt: now,
+        updatedAt: now,
       })
       .where(
         and(
@@ -459,20 +452,24 @@ export async function PATCH(request: Request) {
           isNull(files.deletedAt),
           isNull(files.dataPurgedAt),
 
-          sql`(
-            SELECT COUNT(*)
-            FROM ${fileUploadParts}
-            WHERE ${fileUploadParts.fileId} = ${fileId}
-          ) = ${expectedParts}`,
+          sql`
+            (
+              SELECT COUNT(*)
+              FROM ${fileUploadParts}
+              WHERE ${fileUploadParts.fileId} = ${fileId}
+            ) = ${expectedParts}
+          `,
 
-          sql`(
-            SELECT COALESCE(
-              SUM(${fileUploadParts.size}),
-              0
-            )
-            FROM ${fileUploadParts}
-            WHERE ${fileUploadParts.fileId} = ${fileId}
-          ) = ${file.size}`,
+          sql`
+            (
+              SELECT COALESCE(
+                SUM(${fileUploadParts.size}),
+                0
+              )
+              FROM ${fileUploadParts}
+              WHERE ${fileUploadParts.fileId} = ${fileId}
+            ) = ${file.size}
+          `,
         ),
       )
       .returning({
@@ -502,18 +499,17 @@ export async function PATCH(request: Request) {
           current.status === "processing" ||
           current.status === "completed")
       ) {
-        return NextResponse.json({
-          success: true,
+        return successResponse({
           fileId,
           status: current.status,
           message: "PDF upload has already been finalized.",
         });
       }
+
       return errorResponse("Upload is incomplete or no longer active.", 409);
     }
 
-    return NextResponse.json({
-      success: true,
+    return successResponse({
       fileId: queuedFile.id,
       status: queuedFile.status,
       message:
@@ -521,6 +517,7 @@ export async function PATCH(request: Request) {
     });
   } catch (error) {
     console.error("[Upload] Finalization failed:", error);
+
     return internalError();
   }
 }

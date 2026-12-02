@@ -1,25 +1,35 @@
 "use server";
 
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { getCurrentUser } from "@/lib/auth-utils";
 import { db } from "@/lib/db-config";
 import { files, fileUploadParts } from "@/lib/db-schema";
-import { getTotalParts } from "@/lib/upload-config";
-import { getCurrentUser } from "@/lib/auth-utils";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { SECURITY_CONFIG } from "@/lib/security-config";
 import { getUserStorageUsage } from "@/lib/storage-quota";
+import { getTotalParts } from "@/lib/upload-config";
 
 function formatFileSize(bytes: number): string {
   if (bytes === 0) return "0 Bytes";
+
   const k = 1024;
   const sizes = ["Bytes", "KB", "MB", "GB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${Math.round((bytes / k ** i) * 100) / 100}${sizes[i]}`;
+  const i = Math.min(
+    Math.floor(Math.log(bytes) / Math.log(k)),
+    sizes.length - 1,
+  );
+
+  return `${Math.round((bytes / k ** i) * 100) / 100} ${sizes[i]}`;
+}
+
+function isValidFileId(fileId: number): boolean {
+  return Number.isSafeInteger(fileId) && fileId > 0 && fileId <= 2147483647;
 }
 
 export async function getUploadedFiles() {
   try {
     const user = await getCurrentUser();
+
     if (!user) {
       return {
         success: false,
@@ -41,27 +51,23 @@ export async function getUploadedFiles() {
         files: [],
       };
     }
+
     const uploadedFiles = await db
       .select({
         id: files.id,
         name: files.name,
         type: files.type,
         size: files.size,
-
         status: files.status,
         progress: files.progress,
-
         chunksPrepared: files.chunksPrepared,
         dataPurgedAt: files.dataPurgedAt,
         chunkCount: files.chunkCount,
         processedChunks: files.processedChunks,
-
         attemptCount: files.attemptCount,
         maxAttempts: files.maxAttempts,
         nextRetryAt: files.nextRetryAt,
-
         errorMessage: files.errorMessage,
-
         createdAt: files.createdAt,
         updatedAt: files.updatedAt,
         processingStartedAt: files.processingStartedAt,
@@ -69,7 +75,7 @@ export async function getUploadedFiles() {
       })
       .from(files)
       .where(and(eq(files.userId, user.id), isNull(files.deletedAt)))
-      .orderBy(desc(files.createdAt));
+      .orderBy(desc(files.createdAt), desc(files.id));
 
     return {
       success: true,
@@ -80,6 +86,7 @@ export async function getUploadedFiles() {
     };
   } catch (error) {
     console.error("Get uploaded files error:", error);
+
     return {
       success: false,
       message: "Failed to fetch uploaded files.",
@@ -91,6 +98,7 @@ export async function getUploadedFiles() {
 export async function deleteUploadedFile(fileId: number) {
   try {
     const user = await getCurrentUser();
+
     if (!user) {
       return {
         success: false,
@@ -98,7 +106,7 @@ export async function deleteUploadedFile(fileId: number) {
       };
     }
 
-    if (!Number.isSafeInteger(fileId) || fileId <= 0 || fileId > 2147483647) {
+    if (!isValidFileId(fileId)) {
       return {
         success: false,
         message: "Invalid file ID.",
@@ -117,11 +125,14 @@ export async function deleteUploadedFile(fileId: number) {
         message: "Too many delete requests. Try again later.",
       };
     }
+
+    const now = new Date();
+
     const [deletedFile] = await db
       .update(files)
       .set({
-        deletedAt: new Date(),
-        updatedAt: new Date(),
+        deletedAt: now,
+        updatedAt: now,
         workerId: null,
         leaseToken: null,
         heartbeatAt: null,
@@ -147,17 +158,18 @@ export async function deleteUploadedFile(fileId: number) {
     try {
       await db
         .delete(fileUploadParts)
-        .where(eq(fileUploadParts.fileId, fileId));
+        .where(eq(fileUploadParts.fileId, deletedFile.id));
     } catch (error) {
       console.error("Upload parts cleanup failed:", error);
     }
 
     return {
       success: true,
-      message: "File deleted successfully.",
+      message: "Document removed successfully.",
     };
   } catch (error) {
     console.error("Delete file error:", error);
+
     return {
       success: false,
       message: "Failed to delete file.",
@@ -168,6 +180,7 @@ export async function deleteUploadedFile(fileId: number) {
 export async function retryUploadedFile(fileId: number) {
   try {
     const user = await getCurrentUser();
+
     if (!user) {
       return {
         success: false,
@@ -175,7 +188,7 @@ export async function retryUploadedFile(fileId: number) {
       };
     }
 
-    if (!Number.isSafeInteger(fileId) || fileId <= 0 || fileId > 2147483647) {
+    if (!isValidFileId(fileId)) {
       return {
         success: false,
         message: "Invalid file ID.",
@@ -194,23 +207,21 @@ export async function retryUploadedFile(fileId: number) {
         message: "Too many retry requests. Try again later.",
       };
     }
-    if (!Number.isSafeInteger(fileId) || fileId <= 0) {
-      return {
-        success: false,
-        message: "Invalid file ID.",
-      };
-    }
 
     const [file] = await db
-      .select()
+      .select({
+        id: files.id,
+        size: files.size,
+        status: files.status,
+        chunksPrepared: files.chunksPrepared,
+        dataPurgedAt: files.dataPurgedAt,
+      })
       .from(files)
       .where(
         and(
           eq(files.id, fileId),
           eq(files.userId, user.id),
-          eq(files.status, "failed"),
           isNull(files.deletedAt),
-          isNull(files.dataPurgedAt),
         ),
       )
       .limit(1);
@@ -218,9 +229,17 @@ export async function retryUploadedFile(fileId: number) {
     if (!file) {
       return {
         success: false,
-        message: "Failed document not found.",
+        message: "Document not found.",
       };
     }
+
+    if (file.status !== "failed") {
+      return {
+        success: false,
+        message: "Only failed documents can be retried.",
+      };
+    }
+
     if (file.dataPurgedAt) {
       return {
         success: false,
@@ -233,7 +252,7 @@ export async function retryUploadedFile(fileId: number) {
       .update(files)
       .set({
         status: "queued",
-        // Preserve completed checkpoints.
+
         progress: sql`
           CASE
             WHEN ${files.chunksPrepared}
@@ -273,8 +292,11 @@ export async function retryUploadedFile(fileId: number) {
       .where(
         and(
           eq(files.id, fileId),
+          eq(files.userId, user.id),
           eq(files.status, "failed"),
           isNull(files.deletedAt),
+          isNull(files.dataPurgedAt),
+
           sql`
             (
               ${files.chunksPrepared} = TRUE
@@ -282,9 +304,7 @@ export async function retryUploadedFile(fileId: number) {
                 (
                   SELECT COUNT(*)
                   FROM ${fileUploadParts}
-                  WHERE
-                    ${fileUploadParts.fileId}
-                      = ${fileId}
+                  WHERE ${fileUploadParts.fileId} = ${fileId}
                 ) = ${getTotalParts(file.size)}
                 AND (
                   SELECT COALESCE(
@@ -292,28 +312,26 @@ export async function retryUploadedFile(fileId: number) {
                     0
                   )
                   FROM ${fileUploadParts}
-                  WHERE
-                    ${fileUploadParts.fileId}
-                      = ${fileId}
+                  WHERE ${fileUploadParts.fileId} = ${fileId}
                 ) = ${file.size}
               )
             )
           `,
         ),
       )
-      .returning({ id: files.id });
+      .returning({ id: files.id, chunksPrepared: files.chunksPrepared });
 
     if (!updatedFile) {
       return {
         success: false,
         message:
-          "Unable to retry. Upload data is incomplete or the file status has changed.",
+          "Unable to retry. Processing data is unavailable or the document status has changed.",
       };
     }
 
     return {
       success: true,
-      message: file.chunksPrepared
+      message: updatedFile.chunksPrepared
         ? "PDF queued. Processing will resume from saved progress."
         : "PDF queued for processing again.",
     };
