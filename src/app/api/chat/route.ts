@@ -1,4 +1,4 @@
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createGroq } from "@ai-sdk/groq";
 import { convertToModelMessages, streamText, type UIMessage } from "ai";
 import { z } from "zod";
 import {
@@ -14,11 +14,13 @@ import { SECURITY_CONFIG } from "@/lib/security-config";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const google = createGoogleGenerativeAI({
-  apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+const groq = createGroq({
+  apiKey: process.env.GROQ_API_KEY,
 });
 
-const MAX_CONTEXT_LENGTH = 16000;
+const MAX_CONTEXT_LENGTH = 12000;
+const RETRIEVAL_LIMIT = 10;
+const SIMILARITY_THRESHOLD = 0.5;
 
 const messageSchema = z.object({
   id: z.string().min(1).max(200),
@@ -43,30 +45,17 @@ const chatSchema = z.object({
 
 function errorResponse(message: string, status = 400) {
   return Response.json(
-    {
-      error: message,
-    },
-    {
-      status,
-      headers: {
-        "Cache-Control": "no-store",
-      },
-    },
+    { error: message },
+    { status, headers: { "Cache-Control": "no-store" } },
   );
 }
 
-async function readRequestBody(request: Request): Promise<
-  | {
-      success: true;
-      body: unknown;
-    }
-  | {
-      success: false;
-      response: Response;
-    }
+async function readRequestBody(
+  request: Request,
+): Promise<
+  { success: true; body: unknown } | { success: false; response: Response }
 > {
   const maxBytes = SECURITY_CONFIG.MAX_CHAT_REQUEST_BYTES;
-
   const contentLength = request.headers.get("content-length");
 
   if (contentLength !== null && Number(contentLength) > maxBytes) {
@@ -79,10 +68,7 @@ async function readRequestBody(request: Request): Promise<
   const reader = request.body?.getReader();
 
   if (!reader) {
-    return {
-      success: false,
-      response: errorResponse("Missing request body."),
-    };
+    return { success: false, response: errorResponse("Missing request body.") };
   }
 
   const chunks: Uint8Array[] = [];
@@ -108,15 +94,9 @@ async function readRequestBody(request: Request): Promise<
 
   try {
     const body: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    return {
-      success: true,
-      body,
-    };
+    return { success: true, body };
   } catch {
-    return {
-      success: false,
-      response: errorResponse("Invalid JSON request."),
-    };
+    return { success: false, response: errorResponse("Invalid JSON request.") };
   }
 }
 
@@ -168,8 +148,12 @@ export async function POST(request: Request) {
       return errorResponse("Invalid search query.");
     }
 
-    const results = await searchDocuments(query, user.id, 5, 0.5);
-
+    const results = await searchDocuments(
+      query,
+      user.id,
+      RETRIEVAL_LIMIT,
+      SIMILARITY_THRESHOLD,
+    );
     const context = results
       .map((document, index) => `[Source ${index + 1}]\n${document.content}`)
       .join("\n\n")
@@ -193,10 +177,11 @@ export async function POST(request: Request) {
     
     Authorized document context: ${context || "No relevant documents were found."}
 `;
-    const modelMessages = await convertToModelMessages(messages as UIMessage[]);
+    const recentMessages = messages.slice(-5);
+const modelMessages = await convertToModelMessages(recentMessages as UIMessage[]);
 
     const result = streamText({
-      model: google("gemini-3.8-flash"),
+      model: groq("openai/gpt-oss-20b"),
       system: systemPrompt,
       messages: modelMessages,
       temperature: 0.2,
@@ -208,9 +193,7 @@ export async function POST(request: Request) {
     });
 
     return result.toUIMessageStreamResponse({
-      headers: {
-        "Cache-Control": "no-store",
-      },
+      headers: { "Cache-Control": "no-store" },
       onError: () => "Unable to generate a response. Please try again.",
     });
   } catch (error) {
