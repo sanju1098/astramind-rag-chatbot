@@ -66,7 +66,12 @@ export function Footer() {
             <ul className="flex flex-wrap items-center gap-x-6 gap-y-2">
               {legalLinks.map((link) => (
                 <li key={link.href}>
-                  <Link href={link.href} className={linkClass}>
+                  <Link
+                    href={link.href}
+                    className={linkClass}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
                     {link.name}
                   </Link>
                 </li>

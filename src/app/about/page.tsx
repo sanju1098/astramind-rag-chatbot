@@ -1,13 +1,23 @@
-import { MessageSquare, Upload } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Cpu,
+  Database,
+  HardDrive,
+  Info,
+  Layers,
+  LockKeyhole,
+  RefreshCw,
+  Server,
+  ShieldCheck,
+  Workflow,
+  type LucideIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SectionHeading } from "@/components/section-heading";
+import { Section } from "@/components/section";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -17,147 +27,616 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-export const metadata: Metadata = { title: "About" };
+export const metadata: Metadata = {
+  title: "About",
+  description:
+    "Explore the architecture, engineering decisions, document processing infrastructure, security controls and technical capabilities behind AstraMind.",
+};
 
-const steps = [
+type ContentItem = {
+  title: string;
+  text: string;
+  icon: LucideIcon;
+};
+
+const specifications = [
   {
-    title: "Upload",
-    text: "Add a PDF up to 10 MB. The text is extracted and split into passages.",
+    value: "500 MB",
+    label: "Maximum PDF size",
   },
   {
-    title: "Embed",
-    text: "Each passage is converted into a 1536-dimension embedding and stored in Neon.",
+    value: "1,536",
+    label: "Embedding dimensions",
   },
   {
-    title: "Ask",
-    text: "Your question is matched against the stored passages. The top 5 are sent to the model as context.",
+    value: "1 GB",
+    label: "Storage quota per account",
+  },
+  {
+    value: "20",
+    label: "Documents per account",
+  },
+];
+
+const architecture: ContentItem[] = [
+  {
+    icon: Server,
+    title: "Application layer",
+    text: "Next.js handles page rendering, authenticated API requests, session validation and communication between the interface and backend services.",
+  },
+  {
+    icon: HardDrive,
+    title: "Chunked file transfer",
+    text: "PDFs are transferred in 2 MiB parts through dedicated upload endpoints. File metadata and temporary binary parts are persisted in PostgreSQL.",
+  },
+  {
+    icon: Cpu,
+    title: "Asynchronous extraction",
+    text: "A dedicated Node.js worker reconstructs uploaded files on disk and extracts their text inside an isolated worker thread.",
+  },
+  {
+    icon: Layers,
+    title: "Embedding generation",
+    text: "Extracted text is divided into overlapping chunks and converted into numerical representations using the Gemini embedding model.",
+  },
+  {
+    icon: Database,
+    title: "Vector persistence",
+    text: "Document chunks and their embeddings are stored in Neon PostgreSQL. The pgvector extension supports cosine similarity queries and HNSW indexing.",
+  },
+  {
+    icon: Workflow,
+    title: "Retrieval-augmented generation",
+    text: "Question embeddings are compared against eligible document vectors. Retrieved passages are included in the model context before a response is generated.",
+  },
+];
+
+const ingestionPipeline = [
+  "Upload API",
+  "Temporary upload parts",
+  "Job queue",
+  "PDF extraction",
+  "Text chunking",
+  "Embedding generation",
+  "Vector persistence",
+];
+
+const retrievalPipeline = [
+  "Authenticated request",
+  "Query embedding",
+  "Cosine similarity",
+  "Context assembly",
+  "Gemini generation",
+  "Response stream",
+];
+
+const reliability: ContentItem[] = [
+  {
+    icon: Workflow,
+    title: "Atomic job acquisition",
+    text: "Workers claim eligible jobs using PostgreSQL row-level locking and SKIP LOCKED, reducing the risk of multiple workers processing the same job.",
+  },
+  {
+    icon: Server,
+    title: "Leases and heartbeats",
+    text: "Processing jobs have time-limited ownership. Periodic heartbeats renew worker leases, while expired leases allow abandoned jobs to be recovered.",
+  },
+  {
+    icon: RefreshCw,
+    title: "Persistent checkpoints",
+    text: "Prepared chunks and completed embedding batches are persisted independently. Interrupted jobs can resume from saved progress instead of rebuilding everything.",
+  },
+  {
+    icon: Cpu,
+    title: "Automatic retry strategy",
+    text: "Recoverable failures use bounded retry attempts and exponential backoff. Permanent processing errors are marked as failed for further action.",
+  },
+];
+
+const security: ContentItem[] = [
+  {
+    icon: LockKeyhole,
+    title: "Session-based authentication",
+    text: "Better Auth manages account authentication and session lifecycle. Protected pages and API operations validate the current session.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Ownership enforcement",
+    text: "Document operations and retrieval queries include account ownership checks. Incomplete and soft-deleted documents are excluded from search results.",
+  },
+  {
+    icon: HardDrive,
+    title: "Resource allocation",
+    text: "Account-level storage quotas, document counts and active-job limits restrict resource consumption during upload initialization.",
+  },
+  {
+    icon: Server,
+    title: "Request validation",
+    text: "API endpoints validate request payloads, enforce body-size limits, check trusted origins and apply operation-specific rate limits.",
+  },
+];
+
+const maintenance = [
+  {
+    title: "Abandoned uploads",
+    period: "24 hours",
+    text: "Incomplete uploads become eligible for expiration and temporary upload data cleanup.",
+  },
+  {
+    title: "Failed processing data",
+    period: "7 days",
+    text: "Retained data associated with failed processing jobs becomes eligible for removal.",
+  },
+  {
+    title: "Soft-deleted documents",
+    period: "30 days",
+    text: "Deleted document records and their associated stored data become eligible for permanent removal.",
+  },
+  {
+    title: "Temporary worker files",
+    period: "48 hours",
+    text: "Stale local processing directories become eligible for cleanup when they are no longer associated with an active job.",
   },
 ];
 
 const stack = [
   {
-    layer: "Framework",
-    tool: "Next.js",
-    use: "App Router and server actions for uploads",
+    layer: "Application",
+    tool: "Next.js + TypeScript",
+    use: "App Router, Server Components and API routes",
   },
-  { layer: "Chat", tool: "Vercel AI SDK + Gemini", use: "Streaming answers" },
+  {
+    layer: "Interface",
+    tool: "Tailwind CSS + ShadCN UI",
+    use: "Design tokens and reusable interface components",
+  },
+  {
+    layer: "AI integration",
+    tool: "Google Gemini + AI SDK",
+    use: "Language model integration and response streaming",
+  },
   {
     layer: "Embeddings",
-    tool: "Gemini embedding model",
-    use: "1536 dimensions per passage",
+    tool: "Gemini Embedding",
+    use: "Document and query vector generation",
   },
   {
     layer: "Database",
-    tool: "Neon + Drizzle ORM",
-    use: "Passages, embeddings, and cosine similarity search",
+    tool: "Neon PostgreSQL",
+    use: "Application data and persistent processing state",
   },
   {
-    layer: "UI",
-    tool: "Tailwind CSS + shadcn/ui",
-    use: "Components and styling",
+    layer: "Vector retrieval",
+    tool: "pgvector",
+    use: "Cosine similarity and HNSW vector indexing",
+  },
+  {
+    layer: "Database access",
+    tool: "Drizzle ORM",
+    use: "Type-safe database queries and migrations",
+  },
+  {
+    layer: "Authentication",
+    tool: "Better Auth",
+    use: "Account management and session validation",
+  },
+  {
+    layer: "PDF extraction",
+    tool: "pdf2json",
+    use: "PDF parsing and text extraction",
+  },
+  {
+    layer: "Text processing",
+    tool: "LangChain Text Splitters",
+    use: "Recursive text splitting with overlapping chunks",
+  },
+  {
+    layer: "Background services",
+    tool: "Node.js + PostgreSQL",
+    use: "Persistent job execution and recovery",
+  },
+  {
+    layer: "Web infrastructure",
+    tool: "Vercel",
+    use: "Web application and API deployment",
+  },
+  {
+    layer: "Containerization",
+    tool: "Docker",
+    use: "Containerized PDF processing and maintenance workers",
   },
 ];
 
 const limits = [
-  "PDF files only, up to 10 MB each",
-  "PDFs must contain selectable text. Scanned pages without text are not read.",
-  "Answers depend on which passages are retrieved, so they can miss or misread details",
-  "There are no user accounts. Uploaded documents are shared across this deployment.",
+  {
+    title: "Supported file formats",
+    text: "The current ingestion pipeline supports PDF documents. Word documents, spreadsheets, presentations and other file formats are not supported.",
+  },
+  {
+    title: "Text extraction",
+    text: "PDFs must contain extractable text. Image-only documents and scanned pages require optical character recognition, which is not currently implemented.",
+  },
+  {
+    title: "Processing duration",
+    text: "Execution time varies with document complexity, extracted text volume, worker resources and external embedding service availability.",
+  },
+  {
+    title: "Retrieval scope",
+    text: "The default retrieval configuration requests up to five relevant passages. Information outside the retrieved context may not be reflected in the generated response.",
+  },
+  {
+    title: "Generated output",
+    text: "Language models can misinterpret retrieved information or produce inaccurate statements. Important conclusions should be verified against the original document.",
+  },
+  {
+    title: "Service restrictions",
+    text: "Upload, storage, processing and API request limits apply. A document within the permitted file-size limit may still fail because of parsing complexity or resource constraints.",
+  },
+  {
+    title: "External AI processing",
+    text: "Document text and user questions may be transmitted to Google Gemini for embedding and answer generation. Only submit information you are authorized to share with external AI services.",
+  },
 ];
+
+function ContentGrid({ items }: { items: ContentItem[] }) {
+  return (
+    <div className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2">
+      {items.map((item) => (
+        <article key={item.title} className="bg-card p-6 sm:p-8">
+          <item.icon
+            aria-hidden="true"
+            className="mb-5 size-6 text-muted-foreground"
+            strokeWidth={1.5}
+          />
+
+          <h3 className="font-sans text-lg font-medium tracking-normal">
+            {item.title}
+          </h3>
+
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+            {item.text}
+          </p>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+function Pipeline({ title, stages }: { title: string; stages: string[] }) {
+  return (
+    <div>
+      <p className="mb-5 text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground">
+        {title}
+      </p>
+
+      <ol className="flex flex-wrap items-center gap-x-3 gap-y-4 text-sm">
+        {stages.map((stage, index) => (
+          <li key={stage} className="flex items-center gap-3">
+            <span className="rounded-md border border-border bg-card px-3 py-2">
+              {stage}
+            </span>
+
+            {index < stages.length - 1 && (
+              <ArrowRight
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted-foreground"
+              />
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
 
 export default function AboutPage() {
   return (
-    <div className="container mx-auto px-4 py-10 sm:px-6 md:py-14 lg:px-8">
-      <div className="mx-auto max-w-5xl space-y-10">
-        {/* Header */}
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">
-            About AstraMind
+    <main className="flex flex-1 flex-col">
+      <Section innerClassName="py-16 sm:py-20 lg:py-28">
+        <div className="max-w-4xl space-y-7">
+          <div className="flex items-center gap-2">
+            <span className="size-1.5 rounded-full bg-primary" />
+
+            <span className="text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground">
+              Behind AstraMind
+            </span>
+          </div>
+
+          <h1 className="font-display text-5xl font-normal leading-[1.08] tracking-tight sm:text-6xl lg:text-7xl">
+            The engineering behind{" "}
+            <span className="text-primary">AstraMind.</span>
           </h1>
-          <p className="mt-3 max-w-2xl text-base text-muted-foreground md:text-lg">
-            AstraMind is a chat app for your PDFs. It uses retrieval-augmented
-            generation (RAG) to find the passages that match your question and
-            answer from them.
+
+          <p className="max-w-3xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+            AstraMind explores the practical implementation of
+            retrieval-augmented generation through asynchronous document
+            ingestion, vector-based information retrieval and language model
+            integration.
           </p>
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <Button asChild>
-              <Link href="/chat">
-                <MessageSquare />
-                Start Chatting
-              </Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href="/upload">
-                <Upload />
-                Upload Documents
-              </Link>
-            </Button>
+
+          <p className="max-w-3xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+            Its architecture brings together independent processing services,
+            persistent application state, controlled resource allocation and
+            automated data lifecycle management.
+          </p>
+        </div>
+      </Section>
+
+      <section
+        aria-label="Technical specifications"
+        className="border-y border-border"
+      >
+        <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <dl className="grid grid-cols-2 gap-px bg-border lg:grid-cols-4">
+            {specifications.map((item) => (
+              <div
+                key={item.label}
+                className="flex flex-col-reverse gap-2 bg-background px-4 py-8 text-center sm:px-6 sm:py-10"
+              >
+                <dt className="text-xs text-muted-foreground sm:text-sm">
+                  {item.label}
+                </dt>
+
+                <dd className="font-display text-3xl font-normal tracking-tight tabular-nums sm:text-4xl">
+                  {item.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      <Section innerClassName="py-16 lg:py-24">
+        <div className="grid gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-20">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground">
+              Engineering approach
+            </p>
+
+            <h2 className="mt-4 font-display text-4xl font-normal leading-tight tracking-tight sm:text-5xl">
+              Designed around{" "}
+              <span className="text-primary">separation of concerns.</span>
+            </h2>
+          </div>
+
+          <div className="space-y-5 text-base leading-relaxed text-muted-foreground sm:text-lg">
+            <p>
+              Interactive requests and resource-intensive processing have
+              different execution requirements. AstraMind separates these
+              responsibilities so that long-running jobs do not depend on the
+              lifecycle of a web request.
+            </p>
+
+            <p>
+              PostgreSQL serves as the shared persistence layer, allowing the
+              application and worker services to coordinate through durable
+              database records rather than in-memory state.
+            </p>
+
+            <p>
+              This design allows web services and processing services to be
+              deployed, restarted and configured independently without requiring
+              a separate message broker.
+            </p>
+          </div>
+        </div>
+      </Section>
+
+      <Section
+        className="border-y border-border bg-card/40"
+        innerClassName="py-16 lg:py-24"
+      >
+        <SectionHeading
+          eyebrow="System architecture"
+          title="Inside the application."
+          text="The system is organized into dedicated layers, each responsible for a specific part of the document and retrieval lifecycle."
+        />
+
+        <div className="grid gap-px overflow-hidden rounded-lg border border-border bg-border md:grid-cols-2 lg:grid-cols-3">
+          {architecture.map((item, index) => (
+            <article
+              key={item.title}
+              className="flex flex-col bg-card p-6 sm:p-8"
+            >
+              <div className="mb-7 flex items-center justify-between">
+                <span className="font-mono text-sm text-primary">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+
+                <item.icon
+                  aria-hidden="true"
+                  className="size-6 text-muted-foreground"
+                  strokeWidth={1.5}
+                />
+              </div>
+
+              <h3 className="font-sans text-lg font-medium tracking-normal">
+                {item.title}
+              </h3>
+
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                {item.text}
+              </p>
+            </article>
+          ))}
+        </div>
+
+        <div className="mt-8 space-y-6 rounded-lg border border-border bg-background p-5 sm:p-6">
+          <Pipeline
+            title="Document ingestion pipeline"
+            stages={ingestionPipeline}
+          />
+
+          <div className="border-t border-border" />
+
+          <Pipeline
+            title="Question answering pipeline"
+            stages={retrievalPipeline}
+          />
+        </div>
+      </Section>
+
+      <Section innerClassName="py-16 lg:py-24">
+        <SectionHeading
+          eyebrow="Fault tolerance"
+          title="Built to handle interruptions."
+          text="Processing state is persisted throughout execution, allowing the system to recover from transient failures and unexpected worker termination."
+        />
+
+        <ContentGrid items={reliability} />
+      </Section>
+
+      <Section
+        className="border-y border-border bg-card/40"
+        innerClassName="py-16 lg:py-24"
+      >
+        <SectionHeading
+          eyebrow="Application security"
+          title="Controlled access at every layer."
+          text="Authentication, ownership enforcement and resource restrictions form the foundation of the application's access-control model."
+        />
+
+        <ContentGrid items={security} />
+
+        <div className="mt-6 flex flex-col items-start gap-4 rounded-lg border border-border bg-background p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <ShieldCheck
+              aria-hidden="true"
+              className="mt-0.5 size-5 shrink-0 text-muted-foreground"
+              strokeWidth={1.5}
+            />
+
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Additional information about data handling, external services and
+              user responsibilities is available in the privacy policy.
+            </p>
+          </div>
+
+          <Button asChild variant="link" className="h-auto shrink-0 px-0">
+            <Link href="/privacy">
+              Privacy policy
+              <ArrowUpRight className="size-4" />
+            </Link>
+          </Button>
+        </div>
+      </Section>
+
+      <Section innerClassName="py-16 lg:py-24">
+        <SectionHeading
+          eyebrow="Data lifecycle"
+          title="Storage with a defined lifecycle."
+          text="A dedicated maintenance service periodically identifies expired records and unnecessary processing data using configured retention policies."
+        />
+
+        <div className="overflow-hidden rounded-lg border border-border bg-card">
+          <div className="divide-y divide-border">
+            {maintenance.map((item) => (
+              <article
+                key={item.title}
+                className="grid gap-3 p-5 sm:p-6 md:grid-cols-[1fr_120px_2fr] md:gap-8"
+              >
+                <h3 className="font-sans text-base font-medium tracking-normal">
+                  {item.title}
+                </h3>
+
+                <span className="font-mono text-sm text-primary">
+                  {item.period}
+                </span>
+
+                <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+                  {item.text}
+                </p>
+              </article>
+            ))}
           </div>
         </div>
 
-        {/* How it works */}
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold">How it works</h2>
-          <ol className="grid gap-5 md:grid-cols-3">
-            {steps.map((s, i) => (
-              <li key={s.title}>
-                <Card className="h-full border-2">
-                  <CardHeader className="space-y-2">
-                    <span className="text-sm font-semibold tracking-widest text-primary">
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
-                    <CardTitle className="text-lg">{s.title}</CardTitle>
-                    <CardDescription className="text-base">
-                      {s.text}
-                    </CardDescription>
-                  </CardHeader>
-                </Card>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+          Retention periods represent cleanup eligibility thresholds. Actual
+          removal occurs during subsequent maintenance runs and depends on
+          service availability.
+        </p>
+      </Section>
 
-        {/* Stack */}
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Built with</h2>
-          <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="px-4 sm:px-5">Layer</TableHead>
-                  <TableHead>Tool</TableHead>
-                  <TableHead className="hidden md:table-cell">
-                    Used for
-                  </TableHead>
+      <Section
+        className="border-y border-border bg-card/40"
+        innerClassName="py-16 lg:py-24"
+      >
+        <SectionHeading
+          eyebrow="Technology stack"
+          title="Built with purpose."
+          text="The technologies behind the application, from interface rendering to persistent background execution."
+        />
+
+        <div className="overflow-hidden rounded-lg border border-border bg-card">
+          <Table>
+            <TableHeader className="bg-muted/50">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="px-4 py-4 sm:px-6">Layer</TableHead>
+
+                <TableHead className="px-4 py-4 sm:px-6">Technology</TableHead>
+
+                <TableHead className="hidden px-6 py-4 md:table-cell">
+                  Responsibility
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+
+            <TableBody>
+              {stack.map((item) => (
+                <TableRow key={item.layer} className="hover:bg-accent/40">
+                  <TableCell className="whitespace-normal px-4 py-4 align-top text-sm text-muted-foreground sm:px-6">
+                    {item.layer}
+                  </TableCell>
+
+                  <TableCell className="whitespace-normal px-4 py-4 align-top sm:px-6">
+                    <p className="font-medium text-foreground">{item.tool}</p>
+
+                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground md:hidden">
+                      {item.use}
+                    </p>
+                  </TableCell>
+
+                  <TableCell className="hidden whitespace-normal px-6 py-4 align-top text-sm leading-relaxed text-muted-foreground md:table-cell">
+                    {item.use}
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {stack.map((row) => (
-                  <TableRow key={row.layer}>
-                    <TableCell className="px-4 font-medium sm:px-5">
-                      {row.layer}
-                    </TableCell>
-                    <TableCell>{row.tool}</TableCell>
-                    <TableCell className="hidden text-muted-foreground md:table-cell">
-                      {row.use}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </section>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </Section>
 
-        {/* Limits */}
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Good to know</h2>
-          <ul className="list-disc space-y-2 pl-5 text-muted-foreground">
-            {limits.map((l) => (
-              <li key={l}>{l}</li>
-            ))}
-          </ul>
-        </section>
-      </div>
-    </div>
+      <Section innerClassName="py-16 lg:py-24">
+        <SectionHeading
+          eyebrow="Transparency"
+          title="Understanding the boundaries."
+          text="The current implementation has defined capabilities and limitations that should be considered when working with the application."
+        />
+
+        <div className="divide-y divide-border border-y border-border">
+          {limits.map((item) => (
+            <article
+              key={item.title}
+              className="grid gap-3 py-6 md:grid-cols-[1fr_2fr] md:gap-10"
+            >
+              <h3 className="flex items-start gap-3 font-sans text-base font-medium tracking-normal">
+                <Info
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                  strokeWidth={1.5}
+                />
+
+                {item.title}
+              </h3>
+
+              <p className="pl-7 text-sm leading-relaxed text-muted-foreground sm:text-base md:pl-0">
+                {item.text}
+              </p>
+            </article>
+          ))}
+        </div>
+      </Section>
+    </main>
   );
 }
