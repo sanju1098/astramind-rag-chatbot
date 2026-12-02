@@ -1,38 +1,47 @@
 import {
   BookOpenCheck,
   Boxes,
-  Code2,
-  Cpu,
   Crosshair,
   FileText,
   FlaskConical,
   FolderOpen,
   GraduationCap,
-  type LucideIcon,
+  Layers,
   MessageSquare,
   RefreshCw,
   Search,
   ShieldCheck,
   Target,
   Upload,
+  Workflow,
   Zap,
+  type LucideIcon,
 } from "lucide-react";
+
+type ContentItem = {
+  title: string;
+  text: string;
+  icon: LucideIcon;
+};
 
 export const demos = [
   {
+    label: "Contract",
     file: "contract.pdf",
     q: "What is the termination notice period?",
-    a: "Either party can terminate with 30 days of written notice. Termination for cause needs a written breach notice and a 14-day cure period.",
+    a: "Either party can terminate with 30 days of written notice. Termination for cause requires a written breach notice and a 14-day cure period.",
   },
   {
+    label: "Research",
     file: "research-paper.pdf",
     q: "What were the main findings?",
-    a: "The treatment group improved on every primary measure. The effect was strongest in the first eight weeks and held through follow-up.",
+    a: "The treatment group improved on every primary measure. The effect was strongest in the first eight weeks and held through the follow-up period.",
   },
   {
+    label: "Study notes",
     file: "biology-notes.pdf",
     q: "Explain photosynthesis in simple terms.",
-    a: "Plants use sunlight to turn water and carbon dioxide into sugar for energy, and release oxygen as a by-product.",
+    a: "Plants use sunlight to convert water and carbon dioxide into sugar for energy. Oxygen is released as a by-product of this process.",
   },
 ];
 
@@ -42,103 +51,130 @@ export const stats: {
   label: string;
   icon: LucideIcon;
 }[] = [
-  { end: 500, suffix: " MB", label: "Maximum file size", icon: FileText },
+  { end: 500, suffix: " MB", label: "Maximum PDF size", icon: FileText },
   { end: 1536, suffix: "", label: "Embedding dimensions", icon: Boxes },
-  { end: 5, suffix: "", label: "Top matches per query", icon: Target },
-  { end: 3, suffix: "", label: "Steps to first answer", icon: Zap },
+  { end: 5, suffix: "", label: "Default retrieval limit", icon: Target },
+  { end: 3, suffix: "", label: "Steps to get started", icon: Zap },
 ];
 
-export const steps: { title: string; text: string; icon: LucideIcon }[] = [
+export const steps: ContentItem[] = [
   {
     icon: Upload,
-    title: "Upload documents",
-    text: "Add PDFs up to 10 MB. Text is extracted automatically.",
+    title: "Add your documents",
+    text: "Upload PDFs up to 500 MB to your private document library. Large files are uploaded in smaller parts for reliable transfer.",
   },
   {
-    icon: Cpu,
-    title: "AI processing",
-    text: "Content is chunked and converted to vector embeddings for semantic search.",
+    icon: Workflow,
+    title: "Build your knowledge base",
+    text: "Background workers extract text, prepare document chunks and generate vector embeddings. Track processing progress from your workspace.",
   },
   {
     icon: MessageSquare,
-    title: "Ask questions",
-    text: "Chat naturally and get answers grounded in your uploaded content.",
+    title: "Start a conversation",
+    text: "Ask questions naturally and receive answers informed by relevant passages from your processed documents.",
   },
 ];
 
-export const features: { title: string; text: string; icon: LucideIcon }[] = [
+export const features: ContentItem[] = [
   {
     icon: Search,
     title: "Semantic search",
-    text: "Find information by meaning, not just keywords.",
+    text: "Find relevant information based on meaning and context rather than relying on exact keyword matches.",
   },
   {
-    icon: Boxes,
-    title: "Vector embeddings",
-    text: "1536-dimensional Gemini embeddings for semantic passage matching.",
+    icon: FileText,
+    title: "Large PDF support",
+    text: "Upload PDFs up to 500 MB per file using chunked transfers, subject to your available storage quota.",
   },
   {
-    icon: MessageSquare,
-    title: "Real-time responses",
-    text: "Streaming answers for a smooth conversational experience.",
+    icon: Workflow,
+    title: "Background processing",
+    text: "Documents continue processing after the upload finishes, even when you navigate away or close the browser.",
   },
   {
-    icon: FolderOpen,
-    title: "Document management",
-    text: "Upload, list, and delete your PDFs from one page.",
+    icon: RefreshCw,
+    title: "Resumable processing",
+    text: "Persistent checkpoints, automatic retries and job recovery help resume interrupted document processing.",
   },
   {
     icon: ShieldCheck,
-    title: "Shared Neon document library",
-    text: "Documents uploaded to this deployment are stored in Neon and shared with its users.",
+    title: "Private knowledge base",
+    text: "Account-based authentication and user-scoped retrieval keep your document library separate from other users.",
   },
   {
-    icon: Code2,
-    title: "Built on Next.js",
-    text: "Server actions for uploads and a streaming API route for chat.",
+    icon: MessageSquare,
+    title: "Streaming responses",
+    text: "Read answers as they are generated for a responsive and natural conversational experience.",
   },
 ];
 
-export const capabilities: { title: string; text: string; icon: LucideIcon }[] =
-  [
-    {
-      icon: BookOpenCheck,
-      title: "Grounded responses",
-      text: "Relevant passages from your documents are added to the prompt before the AI answers.",
-    },
-    {
-      icon: RefreshCw,
-      title: "Add documents anytime",
-      text: "New uploads are searchable in chat as soon as processing finishes.",
-    },
-    {
-      icon: Crosshair,
-      title: "Precise retrieval",
-      text: "Similarity search surfaces the most relevant passages before the AI answers.",
-    },
-  ];
+export const capabilities: ContentItem[] = [
+  {
+    icon: BookOpenCheck,
+    title: "Document-grounded responses",
+    text: "Relevant passages are retrieved from your processed documents and provided as context before the model generates an answer.",
+  },
+  {
+    icon: Layers,
+    title: "Persistent vector embeddings",
+    text: "Document chunks are converted into 1,536-dimensional Gemini embeddings and stored in PostgreSQL using pgvector.",
+  },
+  {
+    icon: Crosshair,
+    title: "Relevant passage retrieval",
+    text: "Vector similarity search identifies relevant document passages within your own knowledge base.",
+  },
+  {
+    icon: FolderOpen,
+    title: "Document lifecycle management",
+    text: "Manage uploads, monitor processing status, retry failed jobs and remove documents from your library.",
+  },
+];
 
-export const useCases: { title: string; text: string; icon: LucideIcon }[] = [
+export const useCases: ContentItem[] = [
   {
     icon: FlaskConical,
     title: "Research papers",
-    text: "Ask questions about findings and methods in your papers.",
+    text: "Explore research findings, understand methodologies and extract key information from academic papers.",
   },
   {
     icon: FileText,
     title: "Product documentation",
-    text: "Find answers across guides, manuals, and reference PDFs.",
+    text: "Find answers across technical manuals, product guides and reference documents without searching every page.",
   },
   {
     icon: GraduationCap,
-    title: "Course materials",
-    text: "Review textbooks and notes with document-grounded answers.",
+    title: "Learning materials",
+    text: "Review course notes, understand complex concepts and explore topics through natural conversations.",
   },
 ];
 
 export const quickStartContent = [
-  "Open the Upload page",
-  "Drag and drop your PDF or click to browse",
-  "Wait for processing to finish",
-  "Head to Chat and start asking",
+  "Sign in to your AstraMind account",
+  "Upload a PDF to your document library",
+  "Wait for background processing to complete",
+  "Open Chat and start asking questions",
+];
+
+export const infrastructure = [
+  {
+    name: "Next.js",
+    description: "Application framework",
+  },
+  {
+    name: "Google Gemini",
+    description: "Generation and embeddings",
+  },
+  {
+    name: "Neon",
+    description: "PostgreSQL and pgvector",
+  },
+  {
+    name: "Node.js",
+    description: "Background workers",
+  },
+  {
+    name: "Vercel",
+    description: "Web application hosting",
+  },
 ];

@@ -1,20 +1,45 @@
-import { Reveal } from "./reveal";
+import { cn } from "@/lib/utils";
+
+type SectionHeadingProps = {
+  eyebrow?: string;
+  title: string;
+  text?: string;
+  align?: "left" | "center";
+  className?: string;
+};
 
 export function SectionHeading({
+  eyebrow,
   title,
   text,
-}: {
-  title: string;
-  text: string;
-}) {
+  align = "left",
+  className,
+}: SectionHeadingProps) {
   return (
-    <Reveal className="mb-8 text-center md:mb-10">
-      <h2 className="text-2xl font-bold tracking-tight sm:text-3xl md:text-4xl">
+    <div
+      className={cn(
+        "mb-10 space-y-4 lg:mb-14",
+        align === "center"
+          ? "mx-auto max-w-3xl text-center"
+          : "max-w-3xl text-left",
+        className,
+      )}
+    >
+      {eyebrow && (
+        <p className="text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground">
+          {eyebrow}
+        </p>
+      )}
+
+      <h2 className="font-display text-3xl font-normal leading-tight tracking-tight sm:text-4xl lg:text-5xl">
         {title}
       </h2>
-      <p className="mx-auto mt-3 max-w-2xl text-base text-muted-foreground md:text-lg">
-        {text}
-      </p>
-    </Reveal>
+
+      {text && (
+        <p className="max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+          {text}
+        </p>
+      )}
+    </div>
   );
 }

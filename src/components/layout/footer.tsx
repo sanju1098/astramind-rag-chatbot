@@ -19,27 +19,32 @@ const socials = [
   },
 ];
 
-const focus =
-  "rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60";
-const linkClass = `text-sm text-white/70 transition-colors hover:text-white focus-visible:text-white ${focus}`;
+const linkClass =
+  "rounded-sm text-sm text-muted-foreground transition-colors hover:text-foreground";
 
 export function Footer() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="mt-auto w-full border-t border-transparent bg-footer-bg text-white dark:border-white/10">
-      {" "}
-      <div className="container mx-auto px-4 py-10 sm:px-6 md:py-12 lg:px-8">
-        {/* Top row: logo + social icons */}
-        <div className="flex items-center justify-between gap-4">
-          <Link
-            href="/"
-            className={`text-xl font-semibold tracking-tight ${focus}`}
-          >
-            AstraMind
-          </Link>
+    <footer className="mt-auto w-full border-t border-border bg-footer-bg">
+      <div className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-start justify-between gap-6">
+          <div className="space-y-2">
+            <Link
+              href="/"
+              aria-label="AstraMind home"
+              className="inline-block rounded-sm font-display text-2xl font-medium tracking-tight"
+            >
+              <span className="text-foreground">Astra</span>
+              <span className="text-primary">Mind</span>
+            </Link>
 
-          <ul className="flex items-center gap-5">
+            <p className="text-sm text-muted-foreground">
+              Your personal knowledge workspace.
+            </p>
+          </div>
+
+          <ul aria-label="Social links" className="flex items-center gap-2">
             {socials.map(({ name, href, Icon }) => (
               <li key={name}>
                 <a
@@ -47,19 +52,18 @@ export function Footer() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={name}
-                  className={`block text-white/70 transition-colors hover:text-white ${focus}`}
+                  className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                 >
-                  <Icon aria-hidden="true" className="size-5" />
+                  <Icon aria-hidden="true" className="size-4" />
                 </a>
               </li>
             ))}
           </ul>
         </div>
 
-        {/* Bottom row: legal links + copyright */}
-        <div className="mt-10 flex flex-col gap-4 border-t border-white/15 pt-6 md:flex-row md:items-center md:justify-between">
-          <nav aria-label="Legal">
-            <ul className="flex flex-wrap gap-x-6 gap-y-2">
+        <div className="mt-6 flex flex-col gap-4 border-t border-border pt-6 md:flex-row md:items-center md:justify-between">
+          <nav aria-label="Legal navigation">
+            <ul className="flex flex-wrap items-center gap-x-6 gap-y-2">
               {legalLinks.map((link) => (
                 <li key={link.href}>
                   <Link href={link.href} className={linkClass}>
@@ -69,8 +73,9 @@ export function Footer() {
               ))}
             </ul>
           </nav>
-          <p className="text-sm text-white/70">
-            &copy; {year} AstraMind. All rights reserved
+
+          <p className="text-sm text-muted-foreground">
+            &copy; {year} AstraMind. All rights reserved.
           </p>
         </div>
       </div>

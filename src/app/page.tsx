@@ -1,258 +1,326 @@
-"use client";
-
-import { MessageSquare, Upload } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  FileText,
+  MessageSquare,
+  Upload,
+} from "lucide-react";
 import Link from "next/link";
-import { FaGithub } from "react-icons/fa";
 import { ChatDemo } from "@/components/chat-demo";
-import { CountUp } from "@/components/count-up";
-import { IconTile } from "@/components/icon-tile";
-import { QuickStart } from "@/components/quick-start";
-import { Reveal } from "@/components/reveal";
-import { SectionHeading } from "@/components/section-heading";
+import { Section } from "@/components/section";
 import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { capabilities, features, stats, steps, useCases } from "@/content";
-import { cn } from "@/lib/utils";
-import { Section } from "@/components/sections";
-
-const cardHover =
-  "group h-full transition-all duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-md";
+  capabilities,
+  features,
+  infrastructure,
+  stats,
+  steps,
+  useCases,
+} from "@/content";
+import { SectionHeading } from "@/components/section-heading";
 
 export default function Home() {
   return (
-    <main className="flex flex-col">
-      {/* Hero */}
-      <Section innerClassName="lg:py-20">
-        <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-12">
-          <div className="space-y-6 text-center lg:text-left">
-            <Reveal delay={100}>
-              <h1 className="text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl xl:text-6xl">
-                Transform documents into
-                <span className="mt-1 block text-primary">
-                  intelligent conversations
-                </span>
-              </h1>
-            </Reveal>
-            <Reveal delay={200}>
-              <p className="mx-auto max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg lg:mx-0">
-                AstraMind uses retrieval-augmented generation to make your PDFs
-                searchable and answer questions using relevant passages from
-                your documents.
-              </p>
-            </Reveal>
-            <Reveal delay={300}>
-              <div className="flex flex-col justify-center gap-3 sm:flex-row lg:justify-start">
-                <Button
-                  asChild
-                  size="lg"
-                  className="shadow-lg transition-shadow hover:shadow-xl"
-                >
-                  <Link href="/chat">
-                    <MessageSquare />
-                    Start Chatting
-                  </Link>
-                </Button>
-                <Button asChild size="lg" variant="outline">
-                  <Link href="/upload">
-                    <Upload />
-                    Upload Documents
-                  </Link>
-                </Button>
-              </div>
-            </Reveal>
-            <Reveal delay={400}>
-              <p className="text-sm text-muted-foreground">
-                Built on Google Gemini embeddings and Neon
-              </p>
-            </Reveal>
+    <main className="flex flex-1 flex-col">
+      <Section innerClassName="py-16 sm:py-20 lg:py-28">
+        <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
+          <div className="min-w-0 space-y-7">
+            <div className="flex items-center gap-2">
+              <span className="size-1.5 rounded-full bg-primary" />
+              <span className="text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground">
+                Your personal knowledge workspace
+              </span>
+            </div>
+
+            <h1 className="max-w-2xl font-display text-5xl font-normal leading-[1.08] tracking-tight sm:text-6xl xl:text-7xl">
+              Turn documents into{" "}
+              <span className="text-primary">understanding.</span>
+            </h1>
+            <p className="max-w-lg text-base leading-relaxed text-muted-foreground sm:text-lg">
+              Upload your PDFs, ask meaningful questions and discover answers
+              grounded in your own documents. Your knowledge, accessible through
+              conversation.
+            </p>
+
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Button
+                asChild
+                size="lg"
+                className="h-11 px-5 hover:bg-primary-hover"
+              >
+                <Link href="/chat">
+                  Start chatting
+                  <ArrowUpRight className="size-4" />
+                </Link>
+              </Button>
+
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="h-11 border-border bg-transparent px-5"
+              >
+                <Link href="/upload">
+                  <Upload className="size-4" />
+                  Upload documents
+                </Link>
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs text-muted-foreground sm:text-sm">
+              <span className="flex items-center gap-1.5">
+                <Check aria-hidden="true" className="size-3.5 text-success" />
+                Private document library
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Check aria-hidden="true" className="size-3.5 text-success" />
+                Background processing
+              </span>
+            </div>
           </div>
 
-          <Reveal direction="right" delay={200}>
+          <div className="min-w-0">
             <ChatDemo />
-          </Reveal>
+          </div>
         </div>
       </Section>
 
-      {/* Stats */}
-      <section className="container mx-auto px-4 pb-12 sm:px-6 md:pb-16 lg:px-8">
-        <Reveal>
-          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4">
-            {stats.map((s) => (
+      <section
+        aria-label="Technical specifications"
+        className="border-y border-border"
+      >
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          <dl className="grid grid-cols-2 divide-x divide-border lg:grid-cols-4">
+            {stats.map((stat) => (
               <div
-                key={s.label}
-                className="flex flex-col-reverse items-center bg-card p-6 text-center transition-colors hover:bg-accent"
+                key={stat.label}
+                className="flex flex-col-reverse gap-2 px-5 py-7 text-center first:border-l-0 sm:px-8 sm:py-9"
               >
-                <dt className="mt-1 text-sm text-muted-foreground">
-                  {s.label}
+                <dt className="text-xs text-muted-foreground sm:text-sm">
+                  {stat.label}
                 </dt>
-                <dd className="flex flex-col items-center gap-2 text-3xl font-bold text-primary sm:text-4xl">
-                  <s.icon className="size-5 text-muted-foreground" />
-                  <CountUp end={s.end} suffix={s.suffix} />
+                <dd className="font-display text-3xl font-normal tracking-tight tabular-nums sm:text-4xl">
+                  {stat.end.toLocaleString("en-US")}
+                  {stat.suffix}
                 </dd>
               </div>
             ))}
           </dl>
-        </Reveal>
+        </div>
       </section>
 
-      {/* How it works */}
-      <Section className="border-y bg-muted/40">
+      <Section innerClassName="py-16 lg:py-24">
         <SectionHeading
-          title="How it works"
-          text="Three steps to unlock the power of your documents"
+          eyebrow="The workflow"
+          title="From documents to answers."
+          text="Three simple steps to make your documents searchable and conversational."
         />
-        <ol className="mx-auto grid max-w-6xl gap-5 md:grid-cols-3">
-          {steps.map((s, i) => (
-            <li key={s.title}>
-              <Reveal delay={i * 120} className="h-full">
-                <Card className={cn(cardHover, "border-2 hover:shadow-lg")}>
-                  <CardHeader className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <IconTile icon={s.icon} />
-                      <span className="text-sm font-semibold tracking-widest text-primary">
-                        {String(i + 1).padStart(2, "0")}
-                      </span>
-                    </div>
-                    <CardTitle className="text-xl">{s.title}</CardTitle>
-                    <CardDescription className="text-base leading-relaxed">
-                      {s.text}
-                    </CardDescription>
-                  </CardHeader>
-                </Card>
-              </Reveal>
+
+        <ol className="grid gap-8 md:grid-cols-3 md:gap-10">
+          {steps.map((step, index) => (
+            <li key={step.title} className="border-t border-border pt-6">
+              <div className="mb-8 flex items-center justify-between">
+                <span className="font-mono text-sm text-primary">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <step.icon
+                  aria-hidden="true"
+                  className="size-5 text-muted-foreground"
+                  strokeWidth={1.5}
+                />
+              </div>
+
+              <h3 className="font-sans text-lg font-medium tracking-normal">
+                {step.title}
+              </h3>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                {step.text}
+              </p>
             </li>
           ))}
         </ol>
       </Section>
 
-      {/* Features */}
-      <Section>
+      <Section
+        className="border-y border-border bg-card/40"
+        innerClassName="py-16 lg:py-24"
+      >
         <SectionHeading
-          title="Powerful features"
-          text="Everything you need for intelligent document management"
+          eyebrow="Built for your documents"
+          title="Everything you need. Nothing you don't."
+          text="A focused workspace for managing documents, retrieving information and exploring your knowledge."
         />
-        <div className="mx-auto grid max-w-6xl gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {features.map((f, i) => (
-            <Reveal key={f.title} delay={(i % 3) * 100} className="h-full">
-              <Card className={cardHover}>
-                <CardHeader className="space-y-3">
-                  <IconTile icon={f.icon} />
-                  <CardTitle className="text-lg">{f.title}</CardTitle>
-                  <CardDescription className="text-base">
-                    {f.text}
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-            </Reveal>
+
+        <div className="grid overflow-hidden rounded-lg border border-border bg-border gap-px sm:grid-cols-2 lg:grid-cols-3">
+          {features.map((feature) => (
+            <article
+              key={feature.title}
+              className="flex flex-col bg-card p-6 transition-colors hover:bg-accent/60 sm:p-8"
+            >
+              <feature.icon
+                aria-hidden="true"
+                className="mb-6 size-6 text-muted-foreground"
+                strokeWidth={1.5}
+              />
+              <h3 className="font-sans text-lg font-medium tracking-normal">
+                {feature.title}
+              </h3>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                {feature.text}
+              </p>
+            </article>
           ))}
         </div>
       </Section>
 
-      {/* Capabilities + quick start */}
-      <Section className="border-y bg-muted/40">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-2 lg:gap-14">
-          <div className="space-y-6">
-            <Reveal direction="left">
-              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl md:text-4xl">
-                Advanced capabilities
-              </h2>
-            </Reveal>
-            {capabilities.map((c, i) => (
-              <Reveal key={c.title} direction="left" delay={(i + 1) * 120}>
-                <div className="border-l-2 border-primary pl-4">
-                  <h3 className="flex items-center gap-2 text-lg font-semibold">
-                    <c.icon className="size-5 text-primary" />
-                    {c.title}
+      <Section innerClassName="py-16 lg:py-24">
+        <div className="grid gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-20">
+          <div>
+            <span className="text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground">
+              Under the hood
+            </span>
+
+            <h2 className="mt-4 font-display text-4xl font-normal leading-tight sm:text-5xl">
+              More than a <span className="text-primary">PDF reader.</span>
+            </h2>
+            <p className="mt-5 max-w-md text-base leading-relaxed text-muted-foreground">
+              AstraMind combines document processing, vector search and language
+              models to make your information easier to explore.
+            </p>
+
+            <Button asChild variant="link" className="mt-5 h-auto px-0">
+              <Link href="/about">
+                Learn how AstraMind works
+                <ArrowRight className="size-4" />
+              </Link>
+            </Button>
+          </div>
+
+          <div className="divide-y divide-border border-y border-border">
+            {capabilities.map((capability) => (
+              <article
+                key={capability.title}
+                className="flex items-start gap-4 py-6"
+              >
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card">
+                  <capability.icon
+                    aria-hidden="true"
+                    className="size-5 text-muted-foreground"
+                    strokeWidth={1.5}
+                  />
+                </div>
+
+                <div>
+                  <h3 className="font-sans text-base font-medium tracking-normal">
+                    {capability.title}
                   </h3>
-                  <p className="mt-1 leading-relaxed text-muted-foreground">
-                    {c.text}
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                    {capability.text}
                   </p>
                 </div>
-              </Reveal>
+              </article>
             ))}
           </div>
-
-          <Reveal direction="right" delay={150}>
-            <Card className="card-content-bg border-2 shadow-lg">
-              <CardHeader>
-                <CardTitle className="text-xl sm:text-2xl">
-                  Ready to get started?
-                </CardTitle>
-                <CardDescription className="text-base text-foreground/70">
-                  Build your knowledge base in minutes
-                </CardDescription>
-              </CardHeader>
-              <QuickStart />
-            </Card>
-          </Reveal>
         </div>
       </Section>
 
-      {/* Use cases */}
-      <Section>
+      <Section
+        className="border-y border-border"
+        innerClassName="py-16 lg:py-24"
+      >
         <SectionHeading
-          title="Explore your documents"
-          text="Ask questions about research papers, product guides, and course materials"
+          eyebrow="Made for curious minds"
+          title="Read less. Understand more."
+          text="Explore information across the documents you work with every day."
         />
-        <div className="mx-auto grid max-w-6xl gap-5 md:grid-cols-3">
-          {useCases.map((u, i) => (
-            <Reveal key={u.title} delay={i * 120} className="h-full">
-              <Card className={cn(cardHover, "border-2")}>
-                <CardHeader className="space-y-3">
-                  <IconTile icon={u.icon} />
-                  <CardTitle className="text-lg">{u.title}</CardTitle>
-                  <CardDescription className="text-base">
-                    {u.text}
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-            </Reveal>
+
+        <div className="grid gap-8 md:grid-cols-3 md:gap-10">
+          {useCases.map((useCase) => (
+            <article
+              key={useCase.title}
+              className="border-t border-border pt-6"
+            >
+              <useCase.icon
+                aria-hidden="true"
+                className="mb-6 size-6 text-primary"
+                strokeWidth={1.5}
+              />
+
+              <h3 className="font-sans text-lg font-medium tracking-normal">
+                {useCase.title}
+              </h3>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                {useCase.text}
+              </p>
+            </article>
           ))}
         </div>
       </Section>
 
-      {/* CTA */}
-      <section className="container mx-auto px-4 pb-12 sm:px-6 md:pb-16 lg:px-8">
-        <Reveal>
-          <div className="mx-auto max-w-5xl rounded-2xl bg-primary px-6 py-10 text-center text-primary-foreground sm:px-12 md:py-14">
-            <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl md:text-4xl">
-              Start building your knowledge base today
-            </h2>
-            <p className="mx-auto mt-3 max-w-2xl text-base text-primary-foreground/80 md:text-lg">
-              Turn your documents into intelligent, searchable knowledge.
-            </p>
-            <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-              <Button
-                asChild
-                size="lg"
-                className="bg-background text-foreground hover:bg-background/90"
-              >
-                <Link href="/upload">Get started</Link>
-              </Button>
-              <Button
-                asChild
-                size="lg"
-                variant="outline"
-                className="border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
-              >
-                <a
-                  href="https://github.com/sanju1098/astramind-rag-chatbot"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <FaGithub />
-                  View Source Code
-                </a>
-              </Button>
+      <Section innerClassName="py-12 lg:py-16">
+        <div className="space-y-7">
+          <p className="text-center text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground">
+            Built with modern infrastructure
+          </p>
+
+          <ul className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
+            {infrastructure.map((technology) => (
+              <li key={technology.name} className="space-y-1.5 text-center">
+                <p className="text-lg font-medium tracking-tight text-foreground">
+                  {technology.name}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {technology.description}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Section>
+
+      <Section innerClassName="pb-16 pt-4 lg:pb-24">
+        <div className="flex flex-col items-start justify-between gap-8 rounded-xl border border-border bg-card p-8 sm:p-10 lg:flex-row lg:items-center lg:p-12">
+          <div className="max-w-xl">
+            <div className="mb-5 flex size-11 items-center justify-center rounded-lg border border-border bg-background">
+              <FileText
+                aria-hidden="true"
+                className="size-5 text-primary"
+                strokeWidth={1.5}
+              />
             </div>
+
+            <h2 className="font-display text-3xl font-normal tracking-tight sm:text-4xl">
+              Start with a document.
+            </h2>
+            <p className="mt-3 text-base leading-relaxed text-muted-foreground">
+              Upload your first PDF and turn your documents into a searchable
+              knowledge base.
+            </p>
           </div>
-        </Reveal>
-      </section>
+
+          <div className="flex w-full shrink-0 flex-col gap-3 sm:w-auto sm:flex-row">
+            <Button asChild size="lg" className="h-11 hover:bg-primary-hover">
+              <Link href="/upload">
+                Upload your first PDF
+                <ArrowUpRight className="size-4" />
+              </Link>
+            </Button>
+
+            <Button
+              asChild
+              size="lg"
+              variant="outline"
+              className="h-11 border-border bg-transparent"
+            >
+              <Link href="/chat">
+                <MessageSquare className="size-4" />
+                Open chat
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </Section>
     </main>
   );
 }

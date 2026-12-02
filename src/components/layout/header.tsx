@@ -1,8 +1,9 @@
 "use client";
 
+import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { UserMenu } from "../user-menu";
@@ -14,90 +15,123 @@ const navigation = [
   { name: "About Us", href: "/about" },
 ];
 
-const focusRing =
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-
 export function Header() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
   const isActive = (href: string) =>
-    href === "/" ? pathname === "/" : pathname.startsWith(href);
+    pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        document.getElementById("mobile-nav-toggle")?.focus();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/80 backdrop-blur supports-backdrop-filter:bg-background/60">
+    <header className="sticky top-0 z-50 w-full border-b border-border bg-header-bg">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 items-center justify-between">
+        <div className="flex h-16 items-center justify-between gap-6">
           <Link
             href="/"
-            className={cn(
-              "rounded-sm text-2xl font-semibold tracking-tight",
-              focusRing,
-            )}
+            aria-label="AstraMind home"
+            onClick={() => setOpen(false)}
+            className="shrink-0 rounded-sm font-display text-2xl font-medium tracking-tight"
           >
-            <span className="text-primary">Astra</span>
-            <span className="text-[#253e7c]">Mind</span>
+            <span className="text-foreground">Astra</span>
+            <span className="text-primary">Mind</span>
           </Link>
 
-          {/* Desktop */}
-          <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
-            {navigation.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={isActive(item.href) ? "page" : undefined}
-                className={cn(
-                  "rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                  focusRing,
-                  isActive(item.href)
-                    ? "bg-accent text-accent-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-              >
-                {item.name}
-              </Link>
-            ))}
-            <UserMenu />
-          </nav>
+          <div className="hidden h-full items-center gap-6 md:flex">
+            <nav
+              aria-label="Main navigation"
+              className="flex h-full items-center gap-6"
+            >
+              {navigation.map((item) => {
+                const active = isActive(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "relative flex h-full items-center text-sm font-medium transition-colors",
+                      "after:absolute after:inset-x-0 after:bottom-0 after:h-0.5",
+                      "after:rounded-t-full after:transition-colors",
+                      active
+                        ? "text-foreground after:bg-primary"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {item.name}
+                  </Link>
+                );
+              })}
+            </nav>
 
-          {/* Mobile toggle */}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="md:hidden"
-            onClick={() => setOpen((o) => !o)}
-            aria-expanded={open}
-            aria-controls="mobile-nav"
-          >
-            {open ? "Close" : "Menu"}
-          </Button>
+            <div aria-hidden="true" className="h-6 w-px bg-border" />
+            <UserMenu />
+          </div>
+
+          <div className="flex items-center gap-3 md:hidden">
+            <UserMenu />
+            <Button
+              id="mobile-nav-toggle"
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={
+                open ? "Close navigation menu" : "Open navigation menu"
+              }
+              aria-expanded={open}
+              aria-controls="mobile-nav"
+              onClick={() => setOpen((previous) => !previous)}
+              className="size-9 text-muted-foreground hover:text-foreground"
+            >
+              {open ? (
+                <X aria-hidden="true" className="size-5" />
+              ) : (
+                <Menu aria-hidden="true" className="size-5" />
+              )}
+            </Button>
+          </div>
         </div>
 
-        {/* Mobile menu */}
-        {open && (
-          <nav
-            id="mobile-nav"
-            aria-label="Mobile"
-            className="space-y-1 border-t py-3 md:hidden"
-          >
-            {navigation.map((item) => (
+        <nav
+          id="mobile-nav"
+          aria-label="Mobile navigation"
+          hidden={!open}
+          className="space-y-1 border-t border-border py-3 md:hidden"
+        >
+          {navigation.map((item) => {
+            const active = isActive(item.href);
+            return (
               <Link
                 key={item.href}
                 href={item.href}
-                aria-current={isActive(item.href) ? "page" : undefined}
+                aria-current={active ? "page" : undefined}
+                onClick={() => setOpen(false)}
                 className={cn(
-                  "block rounded-md px-3 py-2.5 text-base font-medium transition-colors",
-                  focusRing,
-                  isActive(item.href)
-                    ? "bg-accent text-accent-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  "flex items-center rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                  active
+                    ? "bg-accent text-primary"
+                    : "text-muted-foreground hover:bg-accent hover:text-foreground",
                 )}
               >
                 {item.name}
               </Link>
-            ))}
-          </nav>
-        )}
+            );
+          })}
+        </nav>
       </div>
     </header>
   );
