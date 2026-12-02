@@ -513,7 +513,7 @@ export default function AboutPage() {
           </div>
 
           <Button asChild variant="link" className="h-auto shrink-0 px-0">
-            <Link href="/privacy">
+            <Link target="_blank" rel="noopener noreferrer" href="/privacy">
               Privacy policy
               <ArrowUpRight className="size-4" />
             </Link>

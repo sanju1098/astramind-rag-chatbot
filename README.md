@@ -44,7 +44,7 @@ If no chunk passes the threshold, the model answers without document context.
 ### 1. Clone and install
 
 ```bash
-git clone https://github.com/sanju1098/astramind-rag-chatbot.git
+git clone https://github.com/sanju1098/astramind-rag.git
 cd rag-chatbot
 npm install
 ```
@@ -98,4 +98,5 @@ Open [http://localhost:3000](http://localhost:3000).
 | `/terms`   | Terms of Use                           |
 
 ---
-Issues and pull requests are welcome on [GitHub](https://github.com/sanju1098/astramind-rag-chatbot).
+
+Issues and pull requests are welcome on [GitHub](https://github.com/sanju1098/astramind-rag).
