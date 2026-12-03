@@ -50,3 +50,5 @@ next-env.d.ts
 astramind-pdf-*/
 tmp/
 /.swc
+
+MAINTENANCE.md

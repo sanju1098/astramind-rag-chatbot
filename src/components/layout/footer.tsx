@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FaGithub, FaLinkedinIn } from "react-icons/fa6";
+import { BrandLogo } from "../brand-logo";
 
 const legalLinks = [
   { name: "Privacy Policy", href: "/privacy" },
@@ -30,15 +31,7 @@ export function Footer() {
       <div className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-start justify-between gap-6">
           <div className="space-y-2">
-            <Link
-              href="/"
-              aria-label="AstraMind home"
-              className="inline-block rounded-sm font-display text-2xl font-medium tracking-tight"
-            >
-              <span className="text-foreground">Astra</span>
-              <span className="text-primary">Mind</span>
-            </Link>
-
+            <BrandLogo />
             <p className="text-sm text-muted-foreground">
               Your personal knowledge workspace.
             </p>

@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { UserMenu } from "../user-menu";
+import { BrandLogo } from "../brand-logo";
 
 const navigation = [
   { name: "Home", href: "/" },
@@ -41,15 +42,7 @@ export function Header() {
     <header className="sticky top-0 z-50 w-full border-b border-border bg-header-bg">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 items-center justify-between gap-6">
-          <Link
-            href="/"
-            aria-label="AstraMind home"
-            onClick={() => setOpen(false)}
-            className="shrink-0 rounded-sm font-display text-2xl font-medium tracking-tight"
-          >
-            <span className="text-foreground">Astra</span>
-            <span className="text-primary">Mind</span>
-          </Link>
+          <BrandLogo onClick={() => setOpen(false)} />
 
           <div className="hidden h-full items-center gap-6 md:flex">
             <nav

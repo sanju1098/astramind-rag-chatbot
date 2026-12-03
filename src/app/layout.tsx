@@ -10,8 +10,7 @@ export const metadata: Metadata = {
     default: "AstraMind - Chat with your PDFs",
     template: "%s | AstraMind",
   },
-  description:
-    "Upload PDFs and ask questions answered with relevant passages from your documents using Gemini-powered retrieval-augmented generation.",
+  description: "Turn documents into understanding with AstraMind.",
   keywords: [
     "AI",
     "Knowledge Base",
