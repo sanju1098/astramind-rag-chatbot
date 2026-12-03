@@ -90,7 +90,7 @@ type Notice = { type: "error" | "success"; text: string };
 type PageItem = number | "start-ellipsis" | "end-ellipsis";
 
 const PAGE_SIZE = 5;
-const POLLING_INTERVAL_MS = 3000;
+const POLLING_INTERVAL_MS = 90_000;
 const MAX_FILE_SIZE_MB = MAX_FILE_SIZE / (1024 * 1024);
 
 const ACTIVE_STATUSES: FileStatus[] = ["uploading", "queued", "processing"];

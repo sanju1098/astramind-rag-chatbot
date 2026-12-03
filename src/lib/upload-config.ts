@@ -1,4 +1,4 @@
-export const MAX_FILE_SIZE = 500 * 1024 * 1024;
+export const MAX_FILE_SIZE = 20 * 1024 * 1024;
 export const UPLOAD_PART_SIZE = 2 * 1024 * 1024;
 export const MAX_UPLOAD_PARTS = Math.ceil(MAX_FILE_SIZE / UPLOAD_PART_SIZE);
 export const PDF_MIME_TYPE = "application/pdf";
@@ -15,7 +15,7 @@ export function validatePdfFile(file: {
   if (file.size > MAX_FILE_SIZE) {
     return `File size is too large (${(file.size / (1024 * 1024)).toFixed(
       2,
-    )} MB). Maximum allowed file size is 500 MB.`;
+    )} MB). Maximum allowed file size is 20 MB.`;
   }
 
   if (file.size <= 0) {

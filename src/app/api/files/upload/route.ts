@@ -18,6 +18,7 @@ import {
   UPLOAD_PART_SIZE,
   validatePdfFile,
 } from "@/lib/upload-config";
+import { dispatchPdfWorkflow } from "@/lib/pdf-workflow-dispatch";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -420,6 +421,10 @@ export async function PATCH(request: Request) {
       file.status === "processing" ||
       file.status === "completed"
     ) {
+      if (file.status === "queued") {
+        await dispatchPdfWorkflow(fileId);
+      }
+
       return successResponse({
         fileId,
         status: file.status,
@@ -499,25 +504,28 @@ export async function PATCH(request: Request) {
           current.status === "processing" ||
           current.status === "completed")
       ) {
+        if (current.status === "queued") {
+          await dispatchPdfWorkflow(fileId);
+        }
         return successResponse({
           fileId,
           status: current.status,
           message: "PDF upload has already been finalized.",
         });
       }
-
       return errorResponse("Upload is incomplete or no longer active.", 409);
     }
 
+    const workflowStarted = await dispatchPdfWorkflow(queuedFile.id);
     return successResponse({
       fileId: queuedFile.id,
       status: queuedFile.status,
-      message:
-        "PDF uploaded successfully. Background processing has been scheduled.",
+      message: workflowStarted
+        ? "PDF uploaded successfully. Processing has been scheduled."
+        : "PDF uploaded successfully and queued for background processing.",
     });
   } catch (error) {
     console.error("[Upload] Finalization failed:", error);
-
     return internalError();
   }
 }

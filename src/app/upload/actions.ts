@@ -8,6 +8,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { SECURITY_CONFIG } from "@/lib/security-config";
 import { getUserStorageUsage } from "@/lib/storage-quota";
 import { getTotalParts } from "@/lib/upload-config";
+import { dispatchPdfWorkflow } from "@/lib/pdf-workflow-dispatch";
 
 function formatFileSize(bytes: number): string {
   if (bytes === 0) return "0 Bytes";
@@ -248,7 +249,7 @@ export async function retryUploadedFile(fileId: number) {
       };
     }
 
-    const [updatedFile] = await db
+    const [updated] = await db
       .update(files)
       .set({
         status: "queued",
@@ -319,22 +320,14 @@ export async function retryUploadedFile(fileId: number) {
           `,
         ),
       )
-      .returning({ id: files.id, chunksPrepared: files.chunksPrepared });
+      .returning({ id: files.id });
 
-    if (!updatedFile) {
-      return {
-        success: false,
-        message:
-          "Unable to retry. Processing data is unavailable or the document status has changed.",
-      };
+    if (!updated) {
+      return { success: false, message: "Unable to retry this document." };
     }
 
-    return {
-      success: true,
-      message: updatedFile.chunksPrepared
-        ? "PDF queued. Processing will resume from saved progress."
-        : "PDF queued for processing again.",
-    };
+    await dispatchPdfWorkflow(updated.id);
+    return { success: true, message: "Document queued for processing." };
   } catch (error) {
     console.error("Retry uploaded file error:", error);
     return {

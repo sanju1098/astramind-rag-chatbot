@@ -1,8 +1,13 @@
 import type { NextConfig } from "next";
+import { withWorkflow } from "workflow/next";
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
   poweredByHeader: false,
+  outputFileTracingIncludes: {
+    "/**": ["./workers/pdf-parser.worker.mjs"],
+  },
+
   async headers() {
     return [
       {
@@ -39,4 +44,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withWorkflow(nextConfig);

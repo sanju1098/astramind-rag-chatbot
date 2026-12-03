@@ -8,11 +8,12 @@ export const WORKER_CONFIG = {
   MAX_RETRY_DELAY_MS: 300_000,
   EMBEDDING_BATCH_SIZE: 90,
   CHUNK_INSERT_BATCH_SIZE: 100, // Number of text chunks saved per database operation
-  PDF_PARSE_TIMEOUT_MS: 30 * 60 * 1000, // Maximum parser execution time: 30 minutes
-  PARSER_MAX_OLD_GENERATION_MB: 2048, // Parser thread JavaScript heap limit
+  PDF_PARSE_TIMEOUT_MS: 120_000, // Maximum parser execution time: 30 minutes
+  PARSER_MAX_OLD_GENERATION_MB: 512, // Parser thread JavaScript heap limit
   TEMP_DIRECTORY_PREFIX: "astramind-pdf-", // Temporary directory prefix
   EMBEDDING_DELAY_MS: 61_000,
   JOB_COOLDOWN_MS: 61_000,
+  WORKFLOW_LEASE_DURATION_MS: 360_000,
 } as const;
 
 export function getRetryDelay(attemptCount: number): number {

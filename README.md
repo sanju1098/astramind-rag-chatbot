@@ -16,7 +16,7 @@ Google Gemini handles document and query embeddings, while Groq powers AI respon
 
 ### Document Management
 
-- Upload PDF documents up to 500 MB.
+- Upload PDF documents up to 20 MB.
 - Chunked file uploads for large documents.
 - Personal document library with account-level isolation.
 - Real-time document processing status and progress.
@@ -593,7 +593,7 @@ The application separates embedding generation from response generation, allowin
 | Resource                                   | Limit          |
 | ------------------------------------------ | -------------- |
 | Supported file format                      | PDF            |
-| Maximum individual file size               | 500 MB         |
+| Maximum individual file size               | 20 MB          |
 | Upload part size                           | 2 MB           |
 | Storage per account                        | 1 GB           |
 | Maximum documents per account              | 20             |

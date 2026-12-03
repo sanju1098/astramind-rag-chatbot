@@ -38,7 +38,7 @@ async function interruptibleSleep(
   signal.throwIfAborted();
 }
 
-async function prepareChunks(
+export async function prepareChunks(
   job: PdfJob,
   signal: AbortSignal,
 ): Promise<number> {
@@ -110,59 +110,52 @@ async function prepareChunks(
   }
 }
 
-async function processPendingEmbeddings(
+export async function processEmbeddingBatch(
   job: PdfJob,
   signal: AbortSignal,
-): Promise<void> {
-  let isFirstBatch = true;
-  while (true) {
-    await ensureActive(job, signal);
-    const pendingChunks = await getPendingChunks(
-      job,
-      WORKER_CONFIG.EMBEDDING_BATCH_SIZE,
-    );
+): Promise<boolean> {
+  await ensureActive(job, signal);
+  const pendingChunks = await getPendingChunks(
+    job,
+    WORKER_CONFIG.EMBEDDING_BATCH_SIZE,
+  );
 
-    if (pendingChunks.length === 0) {
-      break;
-    }
-
-    if (!isFirstBatch) {
-      await interruptibleSleep(WORKER_CONFIG.EMBEDDING_DELAY_MS, signal);
-    }
-
-    await ensureActive(job, signal);
-    const embeddings = await generateEmbeddings(
-      pendingChunks.map((chunk) => chunk.content),
-    );
-
-    await ensureActive(job, signal);
-
-    if (
-      embeddings.length !== pendingChunks.length ||
-      embeddings.some(
-        (embedding) =>
-          embedding.length !== 1536 ||
-          embedding.some((value) => !Number.isFinite(value)),
-      )
-    ) {
-      throw new Error("Invalid embeddings returned by Gemini.");
-    }
-
-    await saveEmbeddingCheckpoint(
-      job,
-      pendingChunks.map((chunk, index) => ({
-        id: chunk.id,
-        embedding: Array.from(embeddings[index]),
-      })),
-    );
-
-    const counts = await getEmbeddingCounts(job);
-    console.log(
-      `[PDF ${job.id}] Checkpoint: ${counts.completed}/${counts.total} embeddings saved`,
-    );
-
-    isFirstBatch = false;
+  if (pendingChunks.length === 0) {
+    return false;
   }
+
+  const embeddings = await generateEmbeddings(
+    pendingChunks.map((chunk) => chunk.content),
+  );
+
+  await ensureActive(job, signal);
+
+  if (
+    embeddings.length !== pendingChunks.length ||
+    embeddings.some(
+      (embedding) =>
+        embedding.length !== 1536 ||
+        embedding.some((value) => !Number.isFinite(value)),
+    )
+  ) {
+    throw new Error("Invalid embeddings returned by Gemini.");
+  }
+
+  await saveEmbeddingCheckpoint(
+    job,
+    pendingChunks.map((chunk, index) => ({
+      id: chunk.id,
+      embedding: Array.from(embeddings[index]),
+    })),
+  );
+
+  const counts = await getEmbeddingCounts(job);
+
+  console.log(
+    `[PDF ${job.id}] ${counts.completed}/${counts.total} embeddings saved`,
+  );
+
+  return counts.completed < counts.total;
 }
 
 export async function processPdf(
@@ -199,7 +192,7 @@ export async function processPdf(
     totalChunks = await prepareChunks(job, signal);
   }
 
-  await processPendingEmbeddings(job, signal);
+  await processEmbeddingBatch(job, signal);
   await ensureActive(job, signal);
 
   const finalCounts = await getEmbeddingCounts(job);
@@ -218,4 +211,31 @@ export async function processPdf(
 
   await completeJob(job, totalChunks);
   console.log(`[PDF ${job.id}] Processing completed successfully`);
+}
+
+export async function finalizePdf(
+  job: PdfJob,
+  signal: AbortSignal,
+): Promise<void> {
+  await ensureActive(job, signal);
+
+  const checkpoint = await getCheckpoint(job);
+  const counts = await getEmbeddingCounts(job);
+
+  if (
+    !checkpoint.chunksPrepared ||
+    checkpoint.chunkCount <= 0 ||
+    counts.total !== checkpoint.chunkCount ||
+    counts.completed !== counts.total
+  ) {
+    throw new Error("Embedding processing is incomplete.");
+  }
+
+  await updateJobProgress(job, {
+    progress: 95,
+    processedChunks: counts.completed,
+    chunkCount: counts.total,
+  });
+
+  await completeJob(job, counts.total);
 }

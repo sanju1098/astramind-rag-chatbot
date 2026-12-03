@@ -40,7 +40,11 @@ export function ownedJobCondition(job: PdfJob) {
   `;
 }
 
-export async function claimNextJob(workerId: string): Promise<PdfJob | null> {
+export async function claimNextJob(
+  workerId: string,
+  fileId?: number,
+  leaseDurationMs: number = WORKER_CONFIG.LEASE_DURATION_MS,
+): Promise<PdfJob | null> {
   const leaseToken = randomUUID();
 
   const [file] = await db
@@ -53,7 +57,7 @@ export async function claimNextJob(workerId: string): Promise<PdfJob | null> {
       leaseExpiresAt: sql`
         NOW() +
         (
-          ${WORKER_CONFIG.LEASE_DURATION_MS}
+          ${leaseDurationMs}
           * INTERVAL '1 millisecond'
         )
       `,
@@ -99,6 +103,7 @@ export async function claimNextJob(workerId: string): Promise<PdfJob | null> {
             WHERE status = 'queued'
               AND deleted_at IS NULL
               AND attempt_count < max_attempts
+               ${fileId !== undefined ? sql`AND id = ${fileId}` : sql``}
               AND (
                 next_retry_at IS NULL
                 OR next_retry_at <= NOW()
@@ -126,7 +131,10 @@ export async function claimNextJob(workerId: string): Promise<PdfJob | null> {
   };
 }
 
-export async function renewJobLease(job: PdfJob): Promise<boolean> {
+export async function renewJobLease(
+  job: PdfJob,
+  leaseDurationMs: number = WORKER_CONFIG.LEASE_DURATION_MS,
+): Promise<boolean> {
   const [updated] = await db
     .update(files)
     .set({
@@ -134,7 +142,7 @@ export async function renewJobLease(job: PdfJob): Promise<boolean> {
       leaseExpiresAt: sql`
         NOW() +
         (
-          ${WORKER_CONFIG.LEASE_DURATION_MS}
+          ${leaseDurationMs}
           * INTERVAL '1 millisecond'
         )
       `,
@@ -321,8 +329,7 @@ export async function failJob(
   `);
 
   if (result.rows.length === 0) {
-    await assertJobOwnership(job);
-    throw new Error("Cannot complete PDF: embedding checkpoint is incomplete.");
+    return "lost";
   }
   return nextStatus;
 }
@@ -424,4 +431,32 @@ export async function recoverExpiredJobs() {
   `);
 
   return result.rows;
+}
+
+export async function getOwnedWorkflowJob(
+  fileId: number,
+  workerId: string,
+  leaseToken: string,
+): Promise<PdfJob | null> {
+  const [file] = await db
+    .select()
+    .from(files)
+    .where(
+      and(
+        eq(files.id, fileId),
+        eq(files.workerId, workerId),
+        eq(files.leaseToken, leaseToken),
+        eq(files.status, "processing"),
+        isNull(files.deletedAt),
+        isNull(files.dataPurgedAt),
+        sql`${files.leaseExpiresAt} > NOW()`,
+      ),
+    )
+    .limit(1);
+
+  if (!file) {
+    return null;
+  }
+
+  return { ...file, workerId, leaseToken };
 }

@@ -207,7 +207,7 @@ const sections: {
 
               <tr>
                 <td className="px-4 py-3">Maximum individual file size</td>
-                <td className="px-4 py-3">500 MB</td>
+                <td className="px-4 py-3">20 MB</td>
               </tr>
 
               <tr>

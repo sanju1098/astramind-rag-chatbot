@@ -41,7 +41,7 @@ type ContentItem = {
 
 const specifications = [
   {
-    value: "500 MB",
+    value: "20 MB",
     label: "Maximum PDF size",
   },
   {
