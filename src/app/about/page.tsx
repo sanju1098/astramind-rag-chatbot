@@ -71,8 +71,8 @@ const architecture: ContentItem[] = [
   },
   {
     icon: Cpu,
-    title: "Asynchronous extraction",
-    text: "A dedicated Node.js worker reconstructs uploaded files on disk and extracts their text inside an isolated worker thread.",
+    title: "Asynchronous document processing",
+    text: "Vercel Workflow coordinates document ingestion through durable execution steps. Uploaded PDFs are reconstructed in temporary storage, and their text is extracted inside an isolated Node.js worker thread.",
   },
   {
     icon: Layers,
@@ -87,18 +87,20 @@ const architecture: ContentItem[] = [
   {
     icon: Workflow,
     title: "Retrieval-augmented generation",
-    text: "User questions are converted into vector embeddings using Google Gemini. Relevant document passages are retrieved througg cosine similarity, assembled with recent conversation contexg and passed to Groq for streamed response generation.",
+    text: "User questions are converted into vector embeddings using Google Gemini. Relevant document passages are retrieved through cosine similarity, assembled with recent conversation context and passed to Groq for streamed response generation.",
   },
 ];
 
 const ingestionPipeline = [
   "Upload API",
   "Temporary upload parts",
-  "Job queue",
+  "PostgreSQL job queue",
+  "Vercel Workflow",
   "PDF extraction",
   "Text chunking",
-  "Embedding generation",
+  "Gemini embeddings",
   "Vector persistence",
+  "Document ready",
 ];
 
 const retrievalPipeline = [
@@ -113,23 +115,23 @@ const retrievalPipeline = [
 const reliability: ContentItem[] = [
   {
     icon: Workflow,
-    title: "Atomic job acquisition",
-    text: "Workers claim eligible jobs using PostgreSQL row-level locking and SKIP LOCKED, reducing the risk of multiple workers processing the same job.",
+    title: "Durable workflow execution",
+    text: "Document ingestion is divided into durable workflow steps, separating long-running processing from the lifecycle of an upload request.",
   },
   {
     icon: Server,
-    title: "Leases and heartbeats",
-    text: "Processing jobs have time-limited ownership. Periodic heartbeats renew worker leases, while expired leases allow abandoned jobs to be recovered.",
+    title: "Atomic job ownership",
+    text: "PostgreSQL row-level locking, SKIP LOCKED and time-limited leases coordinate job acquisition and reduce the risk of concurrent processing.",
   },
   {
     icon: RefreshCw,
     title: "Persistent checkpoints",
-    text: "Prepared chunks and completed embedding batches are persisted independently. Interrupted jobs can resume from saved progress instead of rebuilding everything.",
+    text: "Prepared text chunks and completed embedding batches are persisted in PostgreSQL. Interrupted jobs can resume from saved progress when recovery is available.",
   },
   {
     icon: Cpu,
-    title: "Automatic retry strategy",
-    text: "Recoverable failures use bounded retry attempts and exponential backoff. Permanent processing errors are marked as failed for further action.",
+    title: "Controlled retries and recovery",
+    text: "Recoverable failures use bounded retry attempts and exponential backoff. Expired leases and eligible queued jobs can be recovered through workflow execution and scheduled maintenance.",
   },
 ];
 
@@ -173,9 +175,9 @@ const maintenance = [
     text: "Deleted document records and their associated stored data become eligible for permanent removal.",
   },
   {
-    title: "Temporary worker files",
+    title: "Local temporary worker files",
     period: "48 hours",
-    text: "Stale local processing directories become eligible for cleanup when they are no longer associated with an active job.",
+    text: "When local worker mode is used, stale processing directories become eligible for cleanup when they are no longer associated with an active job. Hosted workflows use temporary execution storage.",
   },
 ];
 
@@ -236,19 +238,29 @@ const stack = [
     use: "Overlapping document chunk generation",
   },
   {
-    layer: "Background services",
-    tool: "Node.js + PostgreSQL",
-    use: "Asynchronous job processing and maintenance",
+    layer: "Background orchestration",
+    tool: "Vercel Workflow",
+    use: "Durable asynchronous document processing",
+  },
+  {
+    layer: "Job coordination",
+    tool: "PostgreSQL",
+    use: "Job acquisition, processing leases and persistent checkpoints",
+  },
+  {
+    layer: "Scheduled maintenance",
+    tool: "Vercel Cron",
+    use: "Periodic data cleanup and eligible job recovery",
   },
   {
     layer: "Web infrastructure",
     tool: "Vercel",
-    use: "Web application and API hosting",
+    use: "Web application, API and serverless execution hosting",
   },
   {
-    layer: "Containerization",
-    tool: "Docker",
-    use: "Containerized PDF processing and maintenance workers",
+    layer: "Local processing",
+    tool: "Node.js + Docker",
+    use: "Optional containerized PDF processing and maintenance workers",
   },
 ];
 
@@ -263,7 +275,11 @@ const limits = [
   },
   {
     title: "Processing duration",
-    text: "Document processing depends on file size, extracted text volume, embedding provider limits and background worker availability. Queued documents require an active processing worker.",
+    text: "Document processing depends on file size, extracted text volume, embedding provider limits and workflow availability. Documents may remain queued during infrastructure interruptions, retry delays or resource restrictions.",
+  },
+  {
+    title: "Processing status",
+    text: "Document status is refreshed periodically while processing is active. Displayed progress may temporarily differ from the actual background processing state.",
   },
   {
     title: "Retrieval scope",
@@ -360,9 +376,9 @@ export default function AboutPage() {
           </p>
 
           <p className="max-w-3xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-            Its architecture brings together independent processing services,
+            Its architecture brings together durable background workflows,
             persistent application state, controlled resource allocation and
-            automated data lifecycle management.
+            scheduled data lifecycle management.
           </p>
         </div>
       </Section>
@@ -414,14 +430,15 @@ export default function AboutPage() {
 
             <p>
               PostgreSQL serves as the shared persistence layer, allowing the
-              application and worker services to coordinate through durable
+              application and background workflows to coordinate through durable
               database records rather than in-memory state.
             </p>
 
             <p>
-              This design allows web services and processing services to be
-              deployed, restarted and configured independently without requiring
-              a separate message broker.
+              Vercel Workflow separates background execution from interactive
+              requests, while scheduled maintenance manages eligible expired
+              records and interrupted jobs. Docker-based workers remain
+              available as an optional local processing solution.
             </p>
           </div>
         </div>
@@ -485,7 +502,7 @@ export default function AboutPage() {
         <SectionHeading
           eyebrow="Fault tolerance"
           title="Built to handle interruptions."
-          text="Processing state is persisted throughout execution, allowing the system to recover from transient failures and unexpected worker termination."
+          text="Durable workflow steps, processing leases and persistent checkpoints support recovery from transient failures and interrupted execution."
         />
 
         <ContentGrid items={reliability} />
@@ -530,7 +547,7 @@ export default function AboutPage() {
         <SectionHeading
           eyebrow="Data lifecycle"
           title="Storage with a defined lifecycle."
-          text="A dedicated maintenance service periodically identifies expired records and unnecessary processing data using configured retention policies."
+          text="Scheduled maintenance identifies eligible expired records, recovers interrupted jobs and removes unnecessary processing data according to configured retention policies."
         />
 
         <div className="overflow-hidden rounded-lg border border-border bg-card">

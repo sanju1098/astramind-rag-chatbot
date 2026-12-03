@@ -49,17 +49,17 @@ export const steps: ContentItem[] = [
   {
     icon: Upload,
     title: "Add your documents",
-    text: "Choose the PDFs you want to explore and bring them into a single workspace.",
+    text: "Upload PDFs up to 20 MB each and bring your reading materials into a single workspace.",
   },
   {
     icon: Workflow,
     title: "Prepare your library",
-    text: "Let AstraMind organize your documents while you continue with other work.",
+    text: "Your documents are queued for background processing, where text is extracted and prepared for semantic search.",
   },
   {
     icon: MessageSquare,
     title: "Start exploring",
-    text: "Open a conversation, ask your first question and discover what your documents have to say.",
+    text: "Once your documents are ready, open a conversation and discover what your documents have to say.",
   },
 ];
 
@@ -71,18 +71,18 @@ export const features: ContentItem[] = [
   },
   {
     icon: FileText,
-    title: "Room for larger documents",
-    text: "Work with extensive textbooks, lengthy reports and detailed manuals without manually splitting them into smaller files.",
+    title: "Your documents, organized",
+    text: "Build a personal library of research papers, reports, study materials and technical documentation with PDFs up to 20 MB each.",
   },
   {
     icon: Workflow,
-    title: "Keep working while we process",
-    text: "There is no need to stay on the upload screen. Continue exploring your existing library while new documents are being prepared.",
+    title: "Background document processing",
+    text: "Documents are prepared independently of the upload request, allowing you to continue exploring your existing library while new documents are processed.",
   },
   {
     icon: RefreshCw,
-    title: "Pick up where you left off",
-    text: "Recover from interrupted document preparation without having to repeat every completed step.",
+    title: "Resumable document processing",
+    text: "Saved processing checkpoints allow interrupted jobs to resume from completed stages when recovery is available.",
   },
   {
     icon: ShieldCheck,
@@ -121,7 +121,7 @@ export const stats: {
   icon: LucideIcon;
 }[] = [
   {
-    end: 500,
+    end: 20,
     suffix: " MB",
     label: "Maximum PDF size",
     icon: FileText,
@@ -194,11 +194,19 @@ export const infrastructure = [
     description: "Persistent storage and vector retrieval",
   },
   {
-    name: "Docker",
-    description: "Containerized background processing",
+    name: "Vercel",
+    description: "Application hosting and serverless infrastructure",
   },
   {
-    name: "Vercel",
-    description: "Web application hosting",
+    name: "Vercel Workflow",
+    description: "Durable background document processing",
+  },
+  {
+    name: "Vercel Cron",
+    description: "Scheduled maintenance and queued job recovery",
+  },
+  {
+    name: "Docker",
+    description: "Optional containerized local processing",
   },
 ];

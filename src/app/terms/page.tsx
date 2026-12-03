@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     "Review the terms, responsibilities and limitations associated with using AstraMind.",
 };
 
-const lastUpdated = "2 December 2026";
+const lastUpdated = "3 December 2026";
 
 const sections: {
   id: string;
@@ -52,9 +52,9 @@ const sections: {
         </p>
 
         <p>
-          The application uses retrieval-augmented generation, asynchronous
-          document processing, semantic vector search and external AI services
-          to provide its functionality.
+          The application uses retrieval-augmented generation, durable
+          background workflows, asynchronous document processing, semantic
+          vector search and external AI services to provide its functionality.
         </p>
 
         <p>
@@ -150,8 +150,13 @@ const sections: {
           </li>
 
           <li>
-            Performing processing recovery, maintenance and document deletion
-            operations.
+            Executing asynchronous document processing through hosted workflow
+            infrastructure.
+          </li>
+
+          <li>
+            Performing processing recovery, scheduled maintenance and document
+            deletion operations.
           </li>
         </ul>
 
@@ -229,8 +234,9 @@ const sections: {
         </p>
 
         <p>
-          AI-powered functionality is also subject to external provider limits,
-          including request quotas, token limits, model availability and
+          AI-powered functionality and background document processing are
+          subject to external provider limits, including request quotas, token
+          limits, model availability, workflow execution limits and available
           processing capacity.
         </p>
 
@@ -355,7 +361,8 @@ const sections: {
       <>
         <p>
           AstraMind relies on third-party services for AI processing, database
-          storage and application hosting.
+          storage, application hosting, background workflow execution and
+          scheduled maintenance.
         </p>
 
         <ul>
@@ -375,7 +382,8 @@ const sections: {
           </li>
 
           <li>
-            <strong>Vercel:</strong> Web application and API hosting.
+            <strong>Vercel:</strong> Web application hosting, API execution,
+            durable background workflows and scheduled maintenance.{" "}
           </li>
         </ul>
 
@@ -423,8 +431,14 @@ const sections: {
 
         <p>
           Permanent cleanup may not occur immediately. Removal depends on
-          retention rules, processing state, worker availability and
-          infrastructure conditions.
+          retention rules, processing state, scheduled maintenance execution and
+          infrastructure availability.
+        </p>
+
+        <p>
+          Document removal does not necessarily delete information previously
+          processed or retained by external AI providers and workflow
+          infrastructure services.
         </p>
 
         <p>
@@ -450,14 +464,28 @@ const sections: {
         </p>
 
         <p>
-          Document processing requires an active background processing worker.
-          Uploaded documents may remain queued when processing workers are
-          unavailable.
+          Document processing is designed to run asynchronously through hosted
+          workflow infrastructure without requiring users to remain on the
+          upload page.
+        </p>
+
+        <p>
+          Uploaded documents may remain queued or experience processing
+          interruptions due to workflow execution failures, infrastructure
+          availability, retry delays, external provider restrictions or resource
+          limits.
         </p>
 
         <p>
           Processing duration depends on document size, extracted text volume,
-          embedding provider limits and available processing resources.
+          embedding provider limits, workflow execution limits and available
+          processing resources.
+        </p>
+
+        <p>
+          Interrupted processing may be retried or recovered through saved
+          checkpoints and scheduled maintenance. Successful recovery and
+          processing completion are not guaranteed.
         </p>
 
         <p>

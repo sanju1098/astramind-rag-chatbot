@@ -61,6 +61,11 @@ export default function Home() {
                 <Check aria-hidden="true" className="size-3.5 text-success" />
                 Real-time streamed responses
               </span>
+
+              <span className="flex items-center gap-1.5">
+                <Check aria-hidden="true" className="size-3.5 text-success" />
+                PDFs up to 20 MB
+              </span>
             </div>
           </div>
 

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     "Learn how AstraMind collects, processes, stores and protects your information.",
 };
 
-const lastUpdated = "2 December 2026";
+const lastUpdated = "3 December 2026";
 
 const sections: {
   id: string;
@@ -72,7 +72,10 @@ const sections: {
           <li>User questions and active conversation context.</li>
           <li>Request counts and rate-limit records.</li>
           <li>Background processing and job identifiers.</li>
-          <li>Operational and diagnostic information.</li>
+          <li>
+            Workflow execution identifiers, step status and retry information.
+          </li>
+          <li>Operational, execution and diagnostic information.</li>
         </ul>
       </>
     ),
@@ -116,9 +119,16 @@ const sections: {
         </p>
 
         <p>
-          An active background processing worker reconstructs uploaded documents
-          in temporary storage, extracts their text and divides the extracted
-          content into overlapping passages.
+          Uploaded documents are queued for asynchronous processing through
+          Vercel Workflow. Processing steps reconstruct documents in temporary
+          execution storage, extract their text and divide the extracted content
+          into overlapping passages.
+        </p>
+
+        <p>
+          Workflow execution may generate processing identifiers, execution
+          records, step inputs and outputs, retry information and diagnostic
+          logs required to coordinate background processing and recovery.
         </p>
 
         <p>
@@ -190,7 +200,8 @@ const sections: {
       <>
         <p>
           AstraMind relies on external services to provide AI processing,
-          database storage and application hosting.
+          database storage, application hosting, background workflow execution
+          and scheduled maintenance.
         </p>
 
         <h3>Google Gemini</h3>
@@ -267,9 +278,27 @@ const sections: {
         <h3>Vercel</h3>
 
         <p>
-          Vercel provides web application and API hosting. Requests passing
-          through the hosting infrastructure may generate operational,
-          diagnostic and infrastructure-related records.
+          Vercel provides web application hosting, API execution, background
+          workflow orchestration and scheduled maintenance infrastructure.
+        </p>
+
+        <p>
+          Vercel Workflow coordinates asynchronous document processing and
+          recovery operations. Uploaded document data may be processed within
+          temporary execution environments during document reconstruction, text
+          extraction and embedding generation.
+        </p>
+
+        <p>
+          Workflow execution and scheduled maintenance may generate execution
+          identifiers, step inputs and outputs, processing timestamps,
+          operational logs and diagnostic information.
+        </p>
+
+        <p>
+          Information processed through Vercel infrastructure is subject to its
+          applicable terms, privacy policies, service configurations and
+          retention practices.
         </p>
 
         <p>
@@ -354,8 +383,9 @@ const sections: {
         </p>
 
         <p>
-          AstraMind uses background maintenance processes to manage temporary
-          and expired document data.
+          AstraMind uses scheduled background maintenance to manage temporary
+          and expired document data. In the hosted environment, maintenance
+          operations are scheduled through Vercel Cron.
         </p>
 
         <div className="overflow-x-auto rounded-lg border">
@@ -395,8 +425,12 @@ const sections: {
               </tr>
 
               <tr>
-                <td className="px-4 py-3">Eligible temporary worker files</td>
-                <td className="px-4 py-3">After 48 hours</td>
+                <td className="px-4 py-3">
+                  Eligible local temporary worker files
+                </td>
+                <td className="px-4 py-3">
+                  After 48 hours in local worker mode
+                </td>
               </tr>
             </tbody>
           </table>
@@ -404,8 +438,15 @@ const sections: {
 
         <p>
           These periods represent cleanup eligibility rather than guaranteed
-          deletion deadlines. Actual removal depends on maintenance worker
-          availability, processing state and infrastructure conditions.
+          deletion deadlines. Actual removal depends on scheduled maintenance
+          execution, processing state and infrastructure availability.
+        </p>
+
+        <p>
+          Hosted workflow execution environments, execution records and
+          diagnostic logs may be subject to separate infrastructure retention
+          policies. The application cleanup periods listed above do not
+          necessarily apply to these records.
         </p>
 
         <p>
@@ -442,8 +483,10 @@ const sections: {
 
         <p>
           Removing a document from AstraMind does not necessarily remove
-          information previously processed by external AI providers. Such
-          information is subject to the respective provider's policies.
+          information previously processed by external AI providers or
+          infrastructure services, including workflow execution records and
+          diagnostic logs. Such information is subject to the respective
+          provider's retention and deletion policies.
         </p>
       </>
     ),
@@ -493,6 +536,10 @@ const sections: {
           <li>Request origin and input validation.</li>
           <li>Request rate limiting and storage quotas.</li>
           <li>Background job ownership and lease management.</li>
+          <li>
+            Persistent processing checkpoints and controlled workflow recovery.
+          </li>
+          <li>Authorization checks for scheduled maintenance requests.</li>
           <li>Controlled document deletion and cleanup.</li>
         </ul>
 
