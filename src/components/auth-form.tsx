@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { ForgotPasswordDialog } from "@/components/forgot-password-dialog";
 
 type AuthFormProps = {
   mode: "login" | "register";
@@ -43,7 +44,7 @@ export function AuthForm({ mode }: AuthFormProps) {
     }
 
     if (isRegister && password.length < 8) {
-      setError("Password must contain at least 12 characters.");
+      setError("Password must contain at least 8 characters.");
       return;
     }
 
@@ -121,7 +122,10 @@ export function AuthForm({ mode }: AuthFormProps) {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="password">Password</Label>
+                {!isRegister && <ForgotPasswordDialog disabled={isLoading} />}
+              </div>{" "}
               <div className="relative">
                 <Input
                   id="password"
@@ -152,7 +156,6 @@ export function AuthForm({ mode }: AuthFormProps) {
                   )}
                 </Button>
               </div>
-
               {isRegister && (
                 <p className="text-xs text-muted-foreground">
                   Use at least 8 characters.

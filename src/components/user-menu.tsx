@@ -31,7 +31,7 @@ export function UserMenu() {
         return;
       }
 
-      window.location.replace("/login");
+      window.location.replace("/");
     } catch {
       setError("Unable to sign out. Try again.");
     } finally {

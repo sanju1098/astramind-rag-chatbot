@@ -60,6 +60,11 @@ The hosted architecture is designed to use Vercel Workflow for durable asynchron
 - Request validation and rate limiting.
 - Storage and resource usage restrictions.
 - Request origin validation.
+- Secure forgot password and password reset functionality using Better Auth.
+- Password reset email delivery through Gmail SMTP and Nodemailer.
+- Single-use password reset links with a 15-minute expiration.
+- Automatic session revocation after a successful password reset.
+- Password reset request rate limiting and account enumeration protection.
 
 ### Background Processing and Reliability
 
@@ -123,6 +128,8 @@ The hosted architecture is designed to use Vercel Workflow for durable asynchron
 | Zod                    | Schema-based input and request validation     |
 | Better Auth            | Authentication and session management         |
 | pdf2json               | PDF text extraction                           |
+| Nodemailer             | Server-side transactional email delivery.     |
+| Gmail SMTP             | Password reset email service.                 |
 
 ### Infrastructure
 
@@ -205,6 +212,11 @@ AUTH_REGISTRATION_ENABLED=true
 LOG_LEVEL=info
 PDF_PROCESSING_MODE=workflow
 CRON_SECRET=your_secure_cron_secret
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_USER=your_gmail_address@gmail.com
+SMTP_PASS=your_google_app_password
+SMTP_FROM="AstraMind <your_gmail_address@gmail.com>"
 ```
 
 | Environment variable           | Description                            |
