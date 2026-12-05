@@ -1,7 +1,9 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { after } from "next/server";
 import { db } from "./db-config";
 import * as schema from "./auth-schema";
+import { sendResetPasswordEmail } from "./email";
 
 const secret = process.env.BETTER_AUTH_SECRET;
 const baseURL = process.env.BETTER_AUTH_URL;
@@ -24,6 +26,20 @@ export const auth = betterAuth({
     maxPasswordLength: 128,
     requireEmailVerification: false,
     disableSignUp: process.env.AUTH_REGISTRATION_ENABLED !== "true",
+    resetPasswordTokenExpiresIn: 15 * 60,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user, url }) => {
+      after(async () => {
+        try {
+          await sendResetPasswordEmail({
+            email: user.email,
+            url,
+          });
+        } catch {
+          console.error("[Auth] Password reset email delivery failed.");
+        }
+      });
+    },
   },
   session: {
     expiresIn: 60 * 60 * 24 * 7,
@@ -48,6 +64,14 @@ export const auth = betterAuth({
       "/sign-up/email": {
         window: 60,
         max: 3,
+      },
+      "/request-password-reset": {
+        window: 60 * 15,
+        max: 3,
+      },
+      "/reset-password": {
+        window: 60,
+        max: 5,
       },
     },
   },
